@@ -66,12 +66,12 @@ struct CurrentWorkoutView: View {
                         return start >= cutoff
                 }
                 .sorted {
-                    ($0.workoutSets?.count ?? 0) < ($1.workoutSets?.count ?? 0)
+                    $0.workingSets.count < $1.workingSets.count
                 }
                 
                 assert(filteredAndSortedHistory.count >= 3)
                 let median = filteredAndSortedHistory[filteredAndSortedHistory.count / 2]
-                numberOfSets = median.workoutSets?.count ?? numberOfSets
+                numberOfSets = max(1, median.workingSets.count)
             }
         }
         var workoutSets = [WorkoutSet]()

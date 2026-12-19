@@ -124,7 +124,7 @@ extension Workout {
                 
                 if let workoutSets = workoutExercise.workoutSets?.compactMap({ $0 as? WorkoutSet }) {
                     // copy the sets
-                    for workoutSet in workoutSets {
+                    for workoutSet in workoutSets where workoutSet.tagValue != .warmUp {
                         let newWorkoutSet = WorkoutSet.create(context: context)
                         newWorkoutSet.workoutExercise = newWorkoutExercise
                         newWorkoutSet.isCompleted = false

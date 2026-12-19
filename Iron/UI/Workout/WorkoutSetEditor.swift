@@ -130,8 +130,11 @@ struct WorkoutSetEditor : View {
     }
     
     private var weightStepSize: Double {
-        // TODO: let the user configure this for barbell, dumbell and others
-        (workoutSet.workoutExercise?.exercise(in: exerciseStore.exercises)?.type == .barbell) ? settingsStore.weightUnit.barbellIncrement : 1
+        if let id = workoutSet.workoutExercise?.exerciseUuid,
+           let step = UserDefaults.standard.object(forKey: "step." + id.uuidString + settingsStore.weightUnit.rawValue) as? Double {
+            return step
+        }
+        return (workoutSet.workoutExercise?.exercise(in: exerciseStore.exercises)?.type == .barbell) ? settingsStore.weightUnit.barbellIncrement : 1
     }
     
     private var weightDragger: some View {

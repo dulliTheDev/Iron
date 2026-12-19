@@ -21,3 +21,15 @@ extension WidgetKind {
         WidgetCenter.shared.reloadTimelines(ofKind: rawValue)
     }
 }
+
+import ActivityKit
+
+@available(iOS 16.2, *)
+struct IronActivity: ActivityAttributes {
+    let workoutID: UUID
+    struct ContentState: Codable, Hashable {
+        let start: Date
+        let completed: Int
+        let total: Int
+    }
+}

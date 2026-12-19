@@ -6,6 +6,7 @@
 //  Copyright © 2018 Karim Abou Zeid Software. All rights reserved.
 //
 
+import CoreData
 import XCTest
 import WorkoutDataKit
 @testable import Iron
@@ -91,5 +92,47 @@ class GeneralTests: XCTestCase {
         XCTAssertEqual(WeightUnit.convert(weight: WeightUnit.convert(weight: 45, from: .imperial, to: .metric), from: .metric, to: .imperial), 45)
         XCTAssertEqual(WeightUnit.convert(weight: WeightUnit.convert(weight: 900, from: .imperial, to: .metric), from: .metric, to: .imperial), 900)
         XCTAssertEqual(WeightUnit.convert(weight: WeightUnit.convert(weight: 123980323.59392, from: .imperial, to: .metric), from: .metric, to: .imperial), 123980323.59392)
+    }
+}
+
+extension GeneralTests {
+    func testProgressionAndPlateau() {
+        let container = setUpInMemoryNSPersistentContainer()
+        let context = container.viewContext
+        let last = WorkoutSet.create(context: context)
+        last.weightValue = 50
+        last.repetitionsValue = 10
+        let target = WorkoutSet.create(context: context)
+        let coach = TrainingCoach(sessions: [[last], [last], [last]])
+        XCTAssertTrue(coach.plateau)
+        XCTAssertFalse(TrainingCoach(sessions: [[last]]).plateau)
+        XCTAssertEqual(coach.next(for: target, step: 2.5)?.0, 52.5)
+        XCTAssertEqual(coach.next(for: target, step: 2.5)?.1, 8)
+        last.repetitionsValue = 8
+        XCTAssertEqual(coach.next(for: target, step: 2.5)?.1, 9)
+        last.tagValue = .failure
+        XCTAssertNil(coach.next(for: target, step: 2.5))
+        last.tagValue = nil
+        target.weightValue = 40
+        XCTAssertNil(coach.next(for: target, step: 2.5))
+    }
+
+    func testCSVTransactionAndWarmups() throws {
+        let container = setUpInMemoryNSPersistentContainer()
+        let context = container.viewContext
+        let exercise = UUID()
+        let prefix = "\(UUID()),1700000000,1700000600,0,\(exercise),"
+        let csv = TrainingCSV.header + "\r\n" + prefix + "20,8,warmUp,,Test\r\n" + prefix + "40,6,,8,Test"
+        XCTAssertThrowsError(try TrainingCSV.load(csv + "\ninvalid", into: context, known: [exercise]))
+        XCTAssertEqual(try TrainingCSV.load(csv, into: context, known: [exercise]), 1)
+        XCTAssertEqual(try TrainingCSV.load(csv, into: context, known: [exercise]), 0)
+        let request: NSFetchRequest<Workout> = Workout.fetchRequest()
+        let workouts = try context.fetch(request)
+        let entry = try XCTUnwrap(workouts.first?.workoutExercises?.firstObject as? WorkoutExercise)
+        XCTAssertEqual(entry.workingSets.count, 1)
+        XCTAssertEqual(entry.workingSets.first?.rpeValue, 8)
+        let output = try TrainingCSV.export(workouts, exercises: [])
+        let second = setUpInMemoryNSPersistentContainer()
+        XCTAssertEqual(try TrainingCSV.load(String(decoding: output, as: UTF8.self), into: second.viewContext, known: [exercise]), 1)
     }
 }

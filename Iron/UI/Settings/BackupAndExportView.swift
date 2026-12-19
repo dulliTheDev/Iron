@@ -49,6 +49,9 @@ struct BackupAndExportView: View {
     
     var body: some View {
         Form {
+            if #available(iOS 14, *) {
+                NavigationLink("Import CSV", destination: CSVImportView())
+            }
             Section(header: Text("Export".uppercased())) {
                 Button("Workout Data") {
                     self.showExportWorkoutDataSheet = true
@@ -91,6 +94,15 @@ struct BackupAndExportView: View {
         .navigationBarTitle("Backup & Export", displayMode: .inline)
         .actionSheet(isPresented: $showExportWorkoutDataSheet) {
             ActionSheet(title: Text("Workout Data"), buttons: [
+                .default(Text("CSV"), action: {
+                    guard let workouts = self.fetchWorkouts() else { return }
+                    do {
+                        let data = try TrainingCSV.export(workouts, exercises: self.exerciseStore.exercises)
+                        self.shareFile(url: try self.tempFile(data: data, name: "workout_data.csv"))
+                    } catch {
+                        self.backupError = BackupError(error: error)
+                    }
+                }),
                 .default(Text("JSON"), action: {
                     guard let workouts = self.fetchWorkouts() else { return }
                     

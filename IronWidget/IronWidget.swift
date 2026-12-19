@@ -122,7 +122,6 @@ private extension Calendar {
     }
 }
 
-@main
 struct IronWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: WidgetKind.lastWorkout.rawValue, provider: Provider()) { entry in
@@ -149,6 +148,50 @@ struct IronWidget_Previews: PreviewProvider {
             LastWorkoutWidgetEntryView(entry: Entry(date: Date(), workoutInfo: WorkoutInfo(start: start, end: end)))
                 .previewContext(WidgetPreviewContext(family: .systemSmall))
                 .environment(\.colorScheme, .dark)
+        }
+    }
+}
+
+import ActivityKit
+
+@main
+struct IronWidgets: WidgetBundle {
+    var body: some Widget {
+        IronWidget()
+        if #available(iOSApplicationExtension 16.2, *) {
+            WorkoutActivityWidget()
+        }
+    }
+}
+
+@available(iOSApplicationExtension 16.2, *)
+struct WorkoutActivityWidget: Widget {
+    var body: some WidgetConfiguration {
+        ActivityConfiguration(for: IronActivity.self) { context in
+            HStack {
+                Label("Iron", systemImage: "dumbbell.fill").bold()
+                Spacer()
+                Text("\(context.state.completed)/\(context.state.total) sets")
+                Text(context.state.start, style: .timer).monospacedDigit().multilineTextAlignment(.trailing)
+            }.padding()
+        } dynamicIsland: { context in
+            DynamicIsland {
+                DynamicIslandExpandedRegion(.leading) {
+                    Label("Iron", systemImage: "dumbbell.fill")
+                }
+                DynamicIslandExpandedRegion(.trailing) {
+                    Text(context.state.start, style: .timer).monospacedDigit()
+                }
+                DynamicIslandExpandedRegion(.bottom) {
+                    Text("\(context.state.completed) of \(context.state.total) sets complete")
+                }
+            } compactLeading: {
+                Image(systemName: "dumbbell.fill")
+            } compactTrailing: {
+                Text("\(context.state.completed)/\(context.state.total)")
+            } minimal: {
+                Image(systemName: "dumbbell.fill")
+            }
         }
     }
 }

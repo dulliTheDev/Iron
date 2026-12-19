@@ -83,25 +83,66 @@ struct WorkoutExerciseDetailView : View {
         }
     }
     
+    private var coach: TrainingCoach { TrainingCoach(history: workoutExerciseHistory) }
+
+    private var defaultStep: Double {
+        workoutExercise.exercise(in: exerciseStore.exercises)?.type == .barbell ? settingsStore.weightUnit.barbellIncrement : 1
+    }
+
+    private func addWarmups(to work: WorkoutSet) {
+        guard let index = workoutExercise.workoutSets?.index(of: work), index != NSNotFound else { return }
+        for (fraction, reps) in [(0.5, 8), (0.75, 4)].reversed() {
+            let warm = WorkoutSet.create(context: managedObjectContext)
+            warm.tagValue = .warmUp
+            warm.weightValue = work.weightValue * fraction
+            warm.repetitionsValue = Int16(reps)
+            workoutExercise.insertIntoWorkoutSets(warm, at: index)
+        }
+        select(set: firstUncompletedSet)
+        managedObjectContext.saveOrCrash()
+    }
+
     private func initRepsAndWeight(for set: WorkoutSet) {
+        let unit = settingsStore.weightUnit
+        let key = "step." + (workoutExercise.exerciseUuid?.uuidString ?? "") + unit.rawValue
+        let step = UserDefaults.standard.object(forKey: key) as? Double ?? defaultStep
+        let earlier = workoutExercise.workingSets.prefix { $0 != set }
+        if #available(iOS 14, *), isCurrentWorkout,
+           UserDefaults.standard.object(forKey: "automaticProgression") as? Bool != false,
+           earlier.allSatisfy({ $0.isCompleted }),
+           let target = coach.next(for: set, step: WeightUnit.convert(weight: step, from: unit, to: .metric)) {
+            // Keep a manual correction for subsequent straight sets.
+            if let prior = earlier.last, prior.weightValue != target.0, prior.tagValue == nil {
+                set.weightValue = prior.weightValue
+                set.repetitionsValue = prior.repetitionsValue
+                return
+            }
+            set.weightValue = target.0
+            set.repetitionsValue = target.1
+            return
+        }
         let index = workoutExercise.workoutSets!.index(of: set)
         let previousSet: WorkoutSet?
-        if index > 0 { // not the first set
+        if set.tagValue == .warmUp {
+            previousSet = workoutExerciseHistory.first.flatMap { workoutSets(for: $0).first { $0.tagValue == .warmUp } }
+        } else if workoutSets(for: workoutExercise).prefix(index).contains(where: { $0.tagValue == .warmUp }) {
+            previousSet = workoutSets(for: workoutExercise).prefix(index).last { $0.tagValue != .warmUp } ?? coach.sessions.first?.first
+        } else if index > 0 { // not the first set
             if let set = previousSetFromEqualExercise(for: set, at: index) {
                 previousSet = set
             } else {
                 previousSet = workoutExercise.workoutSets![index - 1] as? WorkoutSet
             }
         } else { // first set
-            previousSet = workoutExerciseHistory.first?.workoutSets?.firstObject as? WorkoutSet
+            previousSet = coach.sessions.first?.first
         }
         if let previousSet = previousSet {
-            set.repetitionsValue = previousSet.repetitionsValue
-            set.weightValue = previousSet.weightValue
+            if set.repetitions == nil { set.repetitionsValue = previousSet.repetitionsValue }
+            if set.weight == nil { set.weightValue = previousSet.weightValue }
         } else {
             // TODO: let the user configure default repetitions and weight
-            set.repetitionsValue = 5
-            if workoutExercise.exercise(in: exerciseStore.exercises)?.type == .barbell {
+            if set.repetitions == nil { set.repetitionsValue = set.minTargetRepetitionsValue ?? 5 }
+            if set.weight == nil, workoutExercise.exercise(in: exerciseStore.exercises)?.type == .barbell {
                 let weightUnit = self.settingsStore.weightUnit
                 set.weightValue = WeightUnit.convert(weight: weightUnit.barbellWeight, from: weightUnit, to: .metric)
             }
@@ -295,6 +336,23 @@ struct WorkoutExerciseDetailView : View {
     var body: some View {
         VStack(spacing: 0) {
             List {
+                if isCurrentWorkout {
+                    Section {
+                        if coach.plateau {
+                            Text("Possible plateau · No estimated 1RM improvement over three sessions (1–12 reps). Check recovery before increasing load.")
+                                .font(.footnote).foregroundColor(.orange)
+                        }
+                        if #available(iOS 14, *), let id = workoutExercise.exerciseUuid {
+                            NavigationLink(destination: EquipmentSettings(id: id, unit: settingsStore.weightUnit, fallback: defaultStep)) {
+                                EquipmentLabel(id: id)
+                            }
+                        }
+                        if let first = workoutSets(for: workoutExercise).first, !first.isCompleted,
+                           first.weightValue > 0, !workoutSets(for: workoutExercise).contains(where: { $0.tagValue == .warmUp }) {
+                            Button("Add warm-ups · 50% × 8, 75% × 4") { addWarmups(to: first) }
+                        }
+                    }
+                }
                 Section {
                     TextField("Comment", text: workoutExerciseComment, onEditingChanged: { isEditingTextField in
                         if !isEditingTextField {
@@ -347,7 +405,7 @@ struct WorkoutExerciseDetailView : View {
     // kind of a hack
     private var iOS13_3: Void? {
         if #available(iOS 13.3, *) {
-            return ()
+            return Void()
         } else {
             return nil
         }

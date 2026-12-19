@@ -41,45 +41,56 @@ struct FeedView : View {
     }
 
     var body: some View {
-        NavigationView {
-            List {
-                Section {
-                    ActivityCalendarViewCell()
+        if #available(iOS 16, *) {
+            NavigationStack { feed }
+        } else {
+            NavigationView { feed }
+                .navigationViewStyle(StackNavigationViewStyle())
+        }
+    }
+
+    private var feed: some View {
+        List {
+            if #available(iOS 15, *) {
+                NavigationLink(destination: TrainingDashboard()) {
+                    Label("Training volume & muscle groups", systemImage: "chart.bar.fill")
                 }
-                
-                Section {
-                    ActivityWorkoutsPerWeekCell()
-                }
-                
-                Section {
-                    ActivitySummaryLast7DaysCell()
-                }
-                
-                ForEach(pinnedChartsStore.pinnedCharts, id: \.self) { chart in
-                    if let exercise = self.exerciseStore.find(with: chart.exerciseUuid) {
-                        Section {
-                            ExerciseChartViewCell(exercise: exercise, measurementType: chart.measurementType)
-                        }
-                    }
-                }
-                
-                Button(action: {
-                    activeSheet = .pinnedChartSelector
-                }) {
-                    HStack {
-                        Image(systemName: "plus")
-                        Text("Pin Chart")
+            }
+            Section {
+                ActivityCalendarViewCell()
+            }
+
+            Section {
+                ActivityWorkoutsPerWeekCell()
+            }
+
+            Section {
+                ActivitySummaryLast7DaysCell()
+            }
+
+            ForEach(pinnedChartsStore.pinnedCharts, id: \.self) { chart in
+                if let exercise = self.exerciseStore.find(with: chart.exerciseUuid) {
+                    Section {
+                        ExerciseChartViewCell(exercise: exercise, measurementType: chart.measurementType)
                     }
                 }
             }
-            .listStyleCompat_InsetGroupedListStyle()
-            .navigationBarTitle(Text("Feed"))
-            .navigationBarItems(trailing: Button("Edit") { activeSheet = .pinnedChartEditor })
-            .sheet(item: $activeSheet) { type in
-                sheetView(type: type)
+
+            Button(action: {
+                activeSheet = .pinnedChartSelector
+            }) {
+                HStack {
+                    Image(systemName: "plus")
+                    Text("Pin Chart")
+                }
             }
         }
-        .navigationViewStyle(StackNavigationViewStyle())
+        .listStyleCompat_InsetGroupedListStyle()
+        .navigationBarTitle(Text("Feed"))
+        .navigationBarItems(trailing: Button("Edit") { activeSheet = .pinnedChartEditor })
+        .sheet(item: $activeSheet) { type in
+            sheetView(type: type)
+        }
     }
 }
 
