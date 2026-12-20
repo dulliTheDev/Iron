@@ -1,0 +1,47 @@
+name: Build Iron IPA
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/ipa.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  ipa:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Select Xcode 26
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: '26.x'
+      - name: Build for iPhone
+        run: |
+          set -eo pipefail
+          xcodebuild -version
+          xcodebuild -project Iron.xcodeproj -scheme Iron \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/IronBuild" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            build
+      - name: Package unsigned IPA
+        run: |
+          set -euo pipefail
+          app="$RUNNER_TEMP/IronBuild/Build/Products/Release-iphoneos/Iron.app"
+          test -f "$app/Iron"
+          plutil -lint "$app/Info.plist"
+          xcrun lipo "$app/Iron" -verify_arch arm64
+          mkdir Payload
+          ditto "$app" Payload/Iron.app
+          ditto -c -k --keepParent Payload Iron-unsigned.ipa
+          unzip -tq Iron-unsigned.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Iron-unsigned
+          path: Iron-unsigned.ipa
+          if-no-files-found: error
