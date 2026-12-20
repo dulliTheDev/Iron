@@ -69,7 +69,7 @@ struct CustomExercisesView: View {
         .listStyleCompat_InsetGroupedListStyle()
         .navigationBarItems(trailing: EditButton())
         .sheet(item: $activeSheet, content: { type in
-            self.sheetView(type: type)
+            self.sheetView(type: type).selectionSheet()
         })
         .actionSheet(item: $offsetsToDelete) { offsets in
             ActionSheet(title: Text("This cannot be undone."), message: Text("Warning: Any set belonging to this exercise will be deleted."), buttons: [

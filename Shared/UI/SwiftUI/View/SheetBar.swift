@@ -14,16 +14,21 @@ struct SheetBar<Leading, Trailing>: View where Leading: View, Trailing: View {
     let trailing: Trailing
     
     var body: some View {
-        ZStack {
-            title.map {
-                Text($0).font(.headline)
-            }
-            HStack {
-                leading
+        HStack(spacing: 12) {
+            leading.fixedSize(horizontal: true, vertical: false)
+            if let title = title {
+                Text(title)
+                    .font(.headline)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity)
+                    .accessibility(addTraits: .isHeader)
+            } else {
                 Spacer()
-                trailing
             }
+            trailing.fixedSize(horizontal: true, vertical: false)
         }
+        .frame(minHeight: 44)
     }
 }
 

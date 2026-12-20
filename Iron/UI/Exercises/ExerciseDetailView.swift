@@ -232,7 +232,7 @@ struct ExerciseDetailView : View {
             .listStyleCompat_InsetGroupedListStyle()
         }
         .sheet(item: $activeSheet) { type in
-            self.sheetView(type: type)
+            self.sheetView(type: type).selectionSheet()
         }
         .actionSheet(isPresented: $showOptionsMenu) {
             ActionSheet(title: Text("Exercise"), message: nil, buttons: options)

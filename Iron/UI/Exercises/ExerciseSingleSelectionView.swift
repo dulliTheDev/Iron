@@ -18,8 +18,10 @@ struct ExerciseSingleSelectionView: View {
             ForEach(exerciseGroups) { exerciseGroup in
                 Section(header: Text(exerciseGroup.title.capitalized)) {
                     ForEach(exerciseGroup.exercises, id: \.self) { exercise in
-                        Button(exercise.title) {
+                        Button {
                             self.onSelection(exercise)
+                        } label: {
+                            Text(exercise.title).selectionLabel()
                         }.foregroundColor(.primary)
                     }
                 }

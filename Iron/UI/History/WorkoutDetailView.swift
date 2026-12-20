@@ -177,7 +177,7 @@ struct WorkoutDetailView : View {
                         workoutExercise.exerciseUuid = exercise.uuid
                     }
                     self.managedObjectContext.saveOrCrash()
-            })
+            }).selectionSheet()
         }
         .actionSheet(isPresented: $showingOptionsMenu) {
             ActionSheet(title: Text("Workout"), buttons: [

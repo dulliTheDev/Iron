@@ -17,7 +17,7 @@ struct GeneralSettingsView: View {
                 ForEach(WeightUnit.allCases, id: \.self) { weightUnit in
                     Text(weightUnit.title).tag(weightUnit)
                 }
-            }
+            }.selectionPicker()
         }
     }
     
@@ -27,19 +27,19 @@ struct GeneralSettingsView: View {
                 ForEach(restTimerCustomTimes, id: \.self) { time in
                     Text(restTimerDurationFormatter.string(from: time) ?? "").tag(time)
                 }
-            }
+            }.selectionPicker()
             
             Picker("Default Rest Time (Dumbbell)", selection: $settingsStore.defaultRestTimeDumbbellBased) {
                 ForEach(restTimerCustomTimes, id: \.self) { time in
                     Text(restTimerDurationFormatter.string(from: time) ?? "").tag(time)
                 }
-            }
+            }.selectionPicker()
             
             Picker("Default Rest Time (Barbell)", selection: $settingsStore.defaultRestTimeBarbellBased) {
                 ForEach(restTimerCustomTimes, id: \.self) { time in
                     Text(restTimerDurationFormatter.string(from: time) ?? "").tag(time)
                 }
-            }
+            }.selectionPicker()
         }
     }
     
@@ -62,7 +62,7 @@ struct GeneralSettingsView: View {
                 ForEach(maxRepetitionsOneRepMaxValues, id: \.self) { i in
                     Text("\(i)").tag(i)
                 }
-            }
+            }.selectionPicker()
         }
     }
     

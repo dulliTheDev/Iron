@@ -91,9 +91,9 @@ struct TimerBannerView: View {
 //        .background(VisualEffectView(effect: UIBlurEffect(style: .systemMaterial)))
         .sheet(item: $activeSheet) { sheet in
             if sheet == .editTime {
-                self.editTimeSheet
+                self.editTimeSheet.selectionSheet()
             } else if sheet == .restTimer {
-                self.restTimerSheet
+                self.restTimerSheet.selectionSheet()
             }
         }
         .onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { _ in self.refresher.refresh() }

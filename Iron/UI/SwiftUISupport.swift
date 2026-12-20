@@ -87,3 +87,36 @@ extension View {
         }
     }
 }
+
+extension View {
+    /// Keep a full page available for long lists, including when a search field has focus.
+    @ViewBuilder
+    func selectionSheet() -> some View {
+        if #available(iOS 18, *) {
+            self.presentationSizing(.page)
+                .presentationDetents([.large])
+                .presentationDragIndicator(.visible)
+        } else if #available(iOS 16, *) {
+            self.presentationDetents([.large])
+                .presentationDragIndicator(.visible)
+        } else {
+            self
+        }
+    }
+
+    @ViewBuilder
+    func selectionPicker() -> some View {
+        if #available(iOS 16, *) {
+            self.pickerStyle(.navigationLink)
+        } else {
+            self
+        }
+    }
+
+    func selectionLabel() -> some View {
+        self.lineLimit(nil)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .contentShape(Rectangle())
+    }
+}

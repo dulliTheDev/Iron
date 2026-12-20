@@ -130,7 +130,7 @@ struct WorkoutRoutineView: View {
         .navigationBarTitle(Text(workoutRoutine.displayTitle), displayMode: .inline)
         .navigationBarItems(trailing: EditButton())
         .sheet(isPresented: self.$showExerciseSelector) {
-            self.exerciseSelectorSheet
+            self.exerciseSelectorSheet.selectionSheet()
         }
     }
 }

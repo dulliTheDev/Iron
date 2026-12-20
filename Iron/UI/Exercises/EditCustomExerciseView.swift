@@ -78,7 +78,7 @@ struct EditCustomExerciseView: View {
                 ForEach(Exercise.ExerciseType.allCases, id: \.self) {
                     Text($0.title.capitalized).tag($0)
                 }
-            }
+            }.selectionPicker()
         }
         .sheet(isPresented: $showingMuscleSelectionSheet) {
             NavigationView {
@@ -91,6 +91,7 @@ struct EditCustomExerciseView: View {
                     )
             }
             .navigationViewStyle(StackNavigationViewStyle())
+            .selectionSheet()
         }
     }
 }
@@ -130,12 +131,12 @@ struct MuscleSelectionView: View {
         List(selection: $selection) {
             Section(header: Text("Primary".uppercased())) {
                 ForEach(primaryMuscles, id: \.self) { exerciseMuscle in
-                    Text(exerciseMuscle.displayTitle)
+                    Text(exerciseMuscle.displayTitle).selectionLabel()
                 }
             }
             Section(header: Text("Secondary".uppercased())) {
                 ForEach(secondaryMuscles, id: \.self) { exerciseMuscle in
-                    Text(exerciseMuscle.displayTitle)
+                    Text(exerciseMuscle.displayTitle).selectionLabel()
                 }
             }
         }

@@ -298,7 +298,7 @@ struct WorkoutSetEditor : View {
                 }
             })
         )
-        .sheet(isPresented: $showMoreSheet) { self.moreSheet }
+        .sheet(isPresented: $showMoreSheet) { self.moreSheet.selectionSheet() }
         .alert(isPresented: $showHelpAlert) { Alert(title: Text("You can also drag ☰ up and down to adjust the values.")) }
     }
 }
@@ -374,9 +374,9 @@ private struct MoreView: View {
             }
         }) {
             HStack {
-                Text(String(format: "%.1f", rpe))
+                Text(String(format: "%.1f", rpe)).fixedSize()
                 Text(RPE.title(rpe) ?? "")
-                    .lineLimit(nil)
+                    .selectionLabel()
                     .foregroundColor(.secondary)
                 Spacer()
                 if self.workoutSet.rpeValue == rpe {

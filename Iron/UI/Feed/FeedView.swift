@@ -89,7 +89,7 @@ struct FeedView : View {
         .navigationBarTitle(Text("Feed"))
         .navigationBarItems(trailing: Button("Edit") { activeSheet = .pinnedChartEditor })
         .sheet(item: $activeSheet) { type in
-            sheetView(type: type)
+            sheetView(type: type).selectionSheet()
         }
     }
 }
@@ -156,49 +156,45 @@ private struct PinnedChartSelectorSheet: View {
         self.filter.filter = ""
     }
     
-    private func actionButtons(exercise: Exercise) -> [ActionSheet.Button] {
-        WorkoutExerciseChartData.MeasurementType.allCases.compactMap { measurementType in
-            let pinnedChart = PinnedChart(exerciseUuid: exercise.uuid, measurementType: measurementType)
-            if self.pinnedChartsStore.pinnedCharts.contains(pinnedChart) {
-                return nil
-            } else {
-                return .default(Text(measurementType.title)) {
-                    self.onSelection(pinnedChart)
-                    self.resetAndDismiss()
-                }
+    private func measurements(for exercise: Exercise) -> some View {
+        let options = WorkoutExerciseChartData.MeasurementType.allCases.filter { type in
+            !pinnedChartsStore.pinnedCharts.contains(PinnedChart(exerciseUuid: exercise.uuid, measurementType: type))
+        }
+        return List {
+            Text(exercise.title).font(.headline).selectionLabel()
+            if options.isEmpty {
+                Text("All charts for this exercise are already pinned.").selectionLabel()
             }
-        } + [.cancel()]
-    }
-    
-    var body: some View {
-        VStack(spacing: 0) {
-            VStack(spacing: 0) {
-                SheetBar(title: "Pin Chart", leading: Button("Cancel") { self.resetAndDismiss() }, trailing: EmptyView())
-                TextField("Search", text: $filter.filter)
-                    .textFieldStyle(SearchTextFieldStyle(text: $filter.filter))
-                    .padding(.top)
-            }.padding()
-            
-            Divider()
-            
-            ExerciseSingleSelectionView(exerciseGroups: filter.exerciseGroups) { exercise in
-                guard UIDevice.current.userInterfaceIdiom != .pad else { // TODO: actionSheet not supported on iPad yet (13.2)
-                    // for now just add the first measuremnt type
-                    for measurementType in WorkoutExerciseChartData.MeasurementType.allCases {
-                        let pinnedChart = PinnedChart(exerciseUuid: exercise.uuid, measurementType: measurementType)
-                        if !self.pinnedChartsStore.pinnedCharts.contains(pinnedChart) {
-                            self.onSelection(pinnedChart)
-                            self.resetAndDismiss()
-                            return
-                        }
-                    }
-                    return
+            ForEach(options, id: \.self) { type in
+                Button(action: {
+                    self.onSelection(PinnedChart(exerciseUuid: exercise.uuid, measurementType: type))
+                    self.resetAndDismiss()
+                }) {
+                    Text(type.title).selectionLabel()
                 }
-                self.selectedExercise = exercise
             }
         }
-        .actionSheet(item: $selectedExercise) { exercise in
-            ActionSheet(title: Text(exercise.title), message: nil, buttons: actionButtons(exercise: exercise))
+        .listStyleCompat_InsetGroupedListStyle()
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if let exercise = selectedExercise {
+                SheetBar(title: "Pin Chart", leading: Button("Back") { selectedExercise = nil }, trailing: EmptyView())
+                    .padding(.horizontal)
+                Divider()
+                measurements(for: exercise)
+            } else {
+                VStack(spacing: 8) {
+                    SheetBar(title: "Pin Chart", leading: Button("Cancel") { self.resetAndDismiss() }, trailing: EmptyView())
+                    TextField("Search", text: $filter.filter)
+                        .textFieldStyle(SearchTextFieldStyle(text: $filter.filter))
+                }.padding()
+                Divider()
+                ExerciseSingleSelectionView(exerciseGroups: filter.exerciseGroups) { exercise in
+                    self.selectedExercise = exercise
+                }
+            }
         }
     }
 }

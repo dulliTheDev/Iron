@@ -158,12 +158,20 @@ struct RestTimerView: View {
         }
     }
 
+    private func scrollableTimer<Content: View>(_ content: Content) -> some View {
+        GeometryReader { proxy in
+            ScrollView {
+                content.frame(maxWidth: .infinity, minHeight: proxy.size.height)
+            }
+        }
+    }
+
     private var stoppedTimerView: some View {
         Group {
             if showCustomTimerSelector {
                 customTimerSelector
             } else {
-                defaultTimerButtons
+                scrollableTimer(defaultTimerButtons)
             }
         }
     }
@@ -171,7 +179,7 @@ struct RestTimerView: View {
     var body: some View {
         Group {
             if restTimerStore.restTimerRemainingTime != nil {
-                runningTimerView.animation(.default)
+                scrollableTimer(runningTimerView).animation(.default)
             } else {
                 stoppedTimerView.animation(.default)
             }
@@ -199,6 +207,9 @@ private struct CircleButton<Label>: View where Label: View {
     var body: some View {
         Button(action: action) {
             label
+                .lineLimit(1)
+                .minimumScaleFactor(0.65)
+                .padding(.horizontal, 4)
                 .frame(width: buttonSize, height: buttonSize)
                 .background(Circle().foregroundColor(color ?? Color(UIColor.systemFill)))
         }

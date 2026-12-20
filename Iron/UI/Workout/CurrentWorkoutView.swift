@@ -313,7 +313,7 @@ struct CurrentWorkoutView: View {
         }
         .padding(.leading, UIDevice.current.userInterfaceIdiom == .pad ? 1 : 0) // hack that makes the master view show on iPad on portrait mode
         .sheet(item: $activeSheet) { type in
-            self.sheetView(type: type)
+            self.sheetView(type: type).selectionSheet()
         }
         .actionSheet(isPresented: $showingCancelActionSheet, content: {
             ActionSheet(title: Text("This cannot be undone."), message: nil, buttons: [

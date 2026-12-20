@@ -328,7 +328,7 @@ struct WorkoutRoutineSetEditor: View {
                 }
             })
         )
-        .sheet(isPresented: $showMoreSheet) { self.moreSheet }
+        .sheet(isPresented: $showMoreSheet) { self.moreSheet.selectionSheet() }
         .alert(isPresented: $showHelpAlert) { Alert(title: Text("You can also drag ☰ up and down to adjust the values.")) }
     }
 }

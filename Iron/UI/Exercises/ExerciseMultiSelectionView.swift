@@ -18,7 +18,7 @@ struct ExerciseMultiSelectionView: View {
             ForEach(exerciseGroups) { exerciseGroup in
                 Section(header: Text(exerciseGroup.title.capitalized)) {
                     ForEach(exerciseGroup.exercises, id: \.self) { exercise in
-                        Text(exercise.title)
+                        Text(exercise.title).selectionLabel()
                     }
                 }
             }
