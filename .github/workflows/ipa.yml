@@ -13,7 +13,7 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           persist-credentials: false
       - name: Select Xcode 26
@@ -24,6 +24,12 @@ jobs:
         run: |
           set -eo pipefail
           xcodebuild -version
+          xcodebuild -resolvePackageDependencies -project Iron.xcodeproj -scheme Iron -derivedDataPath "$RUNNER_TEMP/IronBuild"
+          # Swift 6.2 resolves unqualified math calls as static Double members in Charts 4.
+          utils="$RUNNER_TEMP/IronBuild/SourcePackages/checkouts/Charts/Source/Charts/Utils/ChartUtils.swift"
+          chmod u+w "$utils"
+          sed -i '' 's/log10(/Darwin.log10(/g; s/pow(/Darwin.pow(/g' "$utils"
+          printf '\nimport Darwin\n' >> "$utils"
           xcodebuild -project Iron.xcodeproj -scheme Iron \
             -configuration Release -destination 'generic/platform=iOS' \
             -derivedDataPath "$RUNNER_TEMP/IronBuild" \
