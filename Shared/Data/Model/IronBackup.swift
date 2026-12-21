@@ -38,6 +38,44 @@ final class RoutineArchive: ObservableObject {
 }
 
 
+struct PlanLayout: Codable, Equatable {
+    var order: [UUID] = []
+    var archived: Set<UUID> = []
+
+    func reconciled(with ids: [UUID]) -> PlanLayout {
+        var remaining = Set(ids)
+        let saved = order.filter { remaining.remove($0) != nil }
+        let new = ids.filter { remaining.remove($0) != nil }
+        return PlanLayout(order: saved + new, archived: archived.intersection(ids))
+    }
+
+    // Drag operations address visible rows. Preserve the slots of hidden plans.
+    mutating func reorderActive(_ reordered: [UUID]) {
+        let active = order.filter { !archived.contains($0) }
+        guard active.count == reordered.count, Set(active) == Set(reordered) else { return }
+        var next = reordered.makeIterator()
+        let hidden = archived
+        order = order.map { hidden.contains($0) ? $0 : (next.next() ?? $0) }
+    }
+}
+
+final class PlanOrganizer: ObservableObject {
+    static let shared = PlanOrganizer()
+    private static let key = "workoutPlanLayout"
+    @Published var layout: PlanLayout {
+        didSet {
+            if let data = try? JSONEncoder().encode(layout) {
+                UserDefaults.standard.set(data, forKey: Self.key)
+            }
+        }
+    }
+
+    private init() {
+        layout = UserDefaults.standard.data(forKey: Self.key)
+            .flatMap { try? JSONDecoder().decode(PlanLayout.self, from: $0) } ?? PlanLayout()
+    }
+}
+
 enum IronBackup {
     private struct IronBackup: Codable {
         /*
@@ -54,6 +92,7 @@ enum IronBackup {
         let workoutPlans: [WorkoutPlan]
         let workouts: [Workout]
         let archivedRoutines: Set<UUID>
+        let planLayout: PlanLayout
         
         // MARK: - Codable
         
@@ -63,6 +102,7 @@ enum IronBackup {
             case customExercises
             case workoutPlans
             case archivedRoutines
+            case planLayout
             case workouts
         }
         
@@ -70,6 +110,7 @@ enum IronBackup {
             self.date = date
             self.customExercises = customExercises
             self.workoutPlans = workoutPlans
+            planLayout = PlanOrganizer.shared.layout.reconciled(with: workoutPlans.compactMap { $0.uuid })
             self.workouts = workouts
             let routines = workoutPlans.flatMap { $0.workoutRoutines?.array as? [WorkoutRoutine] ?? [] }
             archivedRoutines = RoutineArchive.shared.ids.intersection(routines.compactMap { $0.uuid })
@@ -82,6 +123,8 @@ enum IronBackup {
             date = try container.decode(Date.self, forKey: .date)
             customExercises = try container.decode([Exercise].self, forKey: .customExercises)
             workoutPlans = try container.decodeIfPresent([WorkoutPlan].self, forKey: .workoutPlans) ?? []
+            let saved = try container.decodeIfPresent(PlanLayout.self, forKey: .planLayout) ?? PlanLayout()
+            planLayout = saved.reconciled(with: workoutPlans.compactMap { $0.uuid })
             // workout plans must be decoded before workouts
             workouts = try container.decode([Workout].self, forKey: .workouts)
             /**
@@ -176,6 +219,7 @@ enum IronBackup {
         
         // if everything went well, save the changes
         try context.save()
+        PlanOrganizer.shared.layout = workoutDataBackup.planLayout
         RoutineArchive.shared.replace(with: workoutDataBackup.archivedRoutines)
         success = true
         os_log("Successfully restored backup data", log: .backup, type: .info)

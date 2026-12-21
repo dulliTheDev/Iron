@@ -25,17 +25,27 @@ struct MuscleLoad {
         }
     }
 
-    func color(_ muscle: String) -> Color {
-        Self.color(for: values[muscle] ?? 0)
+    var peak: Double { values.values.max() ?? 0 }
+
+    func relativeLoad(_ muscle: String) -> Double {
+        let highest = peak
+        return highest > 0 ? (values[muscle] ?? 0) / highest : 0
     }
 
-    static func color(for count: Double) -> Color {
-        switch count {
-        case 0: return Color(UIColor.systemGray4)
-        case ..<3: return Color(red: 0.99, green: 0.77, blue: 0.35)
-        case ..<6: return Color(red: 1, green: 0.46, blue: 0.19)
-        default: return Color(red: 0.83, green: 0.13, blue: 0.32)
-        }
+    func color(_ muscle: String) -> Color {
+        let fraction = relativeLoad(muscle)
+        return fraction > 0 ? Self.gradientColor(fraction) : Color(UIColor.systemGray4)
+    }
+
+    // The legend and both sides of the figure share the same two linear segments.
+    static func gradientColor(_ fraction: Double) -> Color {
+        let t = min(1, max(0, fraction))
+        let low = max(0, 1 - 2 * t)
+        let high = max(0, 2 * t - 1)
+        let mid = 1 - low - high
+        return Color(red: 0.99 * low + mid + 0.83 * high,
+                     green: 0.77 * low + 0.46 * mid + 0.13 * high,
+                     blue: 0.35 * low + 0.19 * mid + 0.32 * high)
     }
 }
 
@@ -112,20 +122,30 @@ struct MuscleMap: View {
                     }
                 }
             }.accessibilityHidden(true)
-            HStack(spacing: 16) {
-                ForEach(["1", "3", "6"], id: \.self) { level in
-                    HStack(spacing: 4) {
-                        Circle().fill(MuscleLoad.color(for: Double(level) ?? 0)).frame(width: 10, height: 10)
-                        Text(level == "1" ? "<3" : level == "3" ? "3–5.5" : "6+")
-                    }
+            if load.peak > 0 {
+                HStack(spacing: 8) {
+                    Circle().fill(Color(UIColor.systemGray4)).frame(width: 9, height: 9)
+                    Text("0")
+                    Capsule()
+                        .fill(LinearGradient(colors: [0.0, 0.5, 1.0].map(MuscleLoad.gradientColor),
+                                             startPoint: .leading, endPoint: .trailing))
+                        .frame(height: 8)
+                    Text("\(load.peak.formatted()) \(load.peak == 1 ? "set" : "sets")")
+                        .monospacedDigit()
                 }
-                Text("sets")
-            }.font(.caption)
+                .font(.caption)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Peak muscle load: \(load.peak.formatted()) sets")
+            }
             if load.sets == 0 {
                 Text("Complete a working set to see muscle load.").font(.footnote).foregroundColor(.secondary)
             } else {
                 DisclosureGroup("Set breakdown", isExpanded: $details) {
-                    ForEach(load.values.keys.sorted(), id: \.self) { name in
+                    ForEach(load.values.keys.sorted {
+                        let lhs = load.values[$0] ?? 0
+                        let rhs = load.values[$1] ?? 0
+                        return lhs == rhs ? $0 < $1 : lhs > rhs
+                    }, id: \.self) { name in
                         HStack {
                             Circle().fill(load.color(name)).frame(width: 9, height: 9)
                             Text(name.capitalized)
@@ -133,7 +153,7 @@ struct MuscleMap: View {
                             Text(load.values[name] ?? 0, format: .number).monospacedDigit()
                         }.font(.subheadline).padding(.vertical, 3)
                     }
-                    Text("Each working set counts once for primary muscles and half for supporting muscles. Warm-ups are excluded.")
+                    Text("Red marks the highest load on this map. Each working set counts once for primary muscles and half for supporting muscles. Warm-ups are excluded.")
                         .font(.footnote).foregroundColor(.secondary)
                 }
             }

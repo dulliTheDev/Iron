@@ -14,19 +14,21 @@ import os.log
 struct StartWorkoutView: View {
     @Environment(\.managedObjectContext) var managedObjectContext
     
-    @State private var quote = Quotes.quotes.randomElement()
+    @ObservedObject private var organizer = PlanOrganizer.shared
     
-    @State private var offsetsToDelete: IndexSet?
+    @State private var planToDelete: WorkoutPlan?
     
-    @FetchRequest(fetchRequest: StartWorkoutView.fetchRequest) var workoutPlans
+    @FetchRequest(fetchRequest: StartWorkoutView.fetchRequest) var allPlans
 
     static var fetchRequest: NSFetchRequest<WorkoutPlan> {
         let request: NSFetchRequest<WorkoutPlan> = WorkoutPlan.fetchRequest()
-        request.sortDescriptors = [NSSortDescriptor(keyPath: \WorkoutPlan.title, ascending: false)]
+        request.sortDescriptors = [NSSortDescriptor(keyPath: \WorkoutPlan.title, ascending: false),
+                                   NSSortDescriptor(key: "uuid", ascending: true)]
         return request
     }
     
     var body: some View {
+        let plans = PlanRows(Array(allPlans), organizer.layout)
         NavigationView {
             List {
                 if #available(iOS 15.0, *) {
@@ -59,21 +61,17 @@ struct StartWorkoutView: View {
                     .listRowInsets(.init(top: 0, leading: 0, bottom: 0, trailing: 0))
                 }
                 
-                ForEach(workoutPlans) { workoutPlan in
+                ForEach(plans.active) { workoutPlan in
                     Section {
-                        WorkoutPlanCell(workoutPlan: workoutPlan)
+                        WorkoutPlanCell(workoutPlan: workoutPlan, rows: plans)
                         WorkoutPlanRoutines(workoutPlan: workoutPlan)
                             .deleteDisabled(true)
                     }
                 }
                 .onDelete { offsets in
-                    if self.needsConfirmBeforeDelete(offsets: offsets) {
-                        self.offsetsToDelete = offsets
-                    } else {
-                        self.deleteAt(offsets: offsets)
-                    }
+                    if let index = offsets.first { planToDelete = plans.active[index] }
                 }
-                
+
                 Section {
                     Button(action: {
                         self.newWorkoutPlan()
@@ -87,13 +85,16 @@ struct StartWorkoutView: View {
             }
             .listStyleCompat_InsetGroupedListStyle()
             .navigationBarTitle("Workout")
-            .alert(item: $offsetsToDelete) { offsets in
-                Alert(title: Text("Delete workout plan?"), message: Text("This removes active and archived routines."), primaryButton:
-                    .destructive(Text("Delete Workout Plan"), action: {
-                        self.deleteAt(offsets: offsets)
-                    }),
-                    secondaryButton: .cancel()
-                )
+            .navigationBarItems(trailing: NavigationLink(destination: ManagePlans()) {
+                Text("Manage Plans")
+            }.disabled(allPlans.isEmpty))
+            .alert(item: $planToDelete) { plan in
+                Alert(title: Text("Delete \(plan.displayTitle)?"),
+                      message: Text("This removes active and archived routines. Archive the plan to keep them."),
+                      primaryButton: .destructive(Text("Delete Workout Plan")) {
+                          managedObjectContext.delete(plan)
+                          managedObjectContext.saveOrCrash()
+                      }, secondaryButton: .cancel())
             }
         }
         .navigationViewStyle(StackNavigationViewStyle())
@@ -104,22 +105,74 @@ struct StartWorkoutView: View {
         managedObjectContext.saveOrCrash()
     }
     
-    /// Resturns `true` if at least one workout plan has workout routines
-    private func needsConfirmBeforeDelete(offsets: IndexSet) -> Bool {
-        for index in offsets {
-            if workoutPlans[index].workoutRoutines?.count ?? 0 != 0 {
-                return true
+}
+
+private struct PlanRows {
+    let layout: PlanLayout
+    let active: [WorkoutPlan]
+    let archived: [WorkoutPlan]
+
+    init(_ plans: [WorkoutPlan], _ saved: PlanLayout) {
+        let current = saved.reconciled(with: plans.compactMap { $0.uuid })
+        layout = current
+        var byID = [UUID: WorkoutPlan]()
+        for plan in plans {
+            if let id = plan.uuid { byID[id] = plan }
+        }
+        active = current.order.filter { !current.archived.contains($0) }.compactMap { byID[$0] }
+        archived = current.order.filter { current.archived.contains($0) }.compactMap { byID[$0] }
+    }
+
+    func move(_ source: IndexSet, to destination: Int) {
+        var ids = active.compactMap { $0.uuid }
+        ids.move(fromOffsets: source, toOffset: destination)
+        var updated = layout
+        updated.reorderActive(ids)
+        PlanOrganizer.shared.layout = updated
+    }
+
+    func setArchived(_ value: Bool, for plan: WorkoutPlan) {
+        guard let id = plan.uuid else { return }
+        var updated = layout
+        if value { updated.archived.insert(id) } else { updated.archived.remove(id) }
+        PlanOrganizer.shared.layout = updated
+    }
+}
+
+private struct ManagePlans: View {
+    @ObservedObject private var organizer = PlanOrganizer.shared
+    @FetchRequest(fetchRequest: StartWorkoutView.fetchRequest) private var plans
+
+    private func row(_ plan: WorkoutPlan, archived: Bool, rows: PlanRows) -> some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(plan.displayTitle).font(.headline)
+                Text("\(plan.orderedRoutines.count) routines").font(.caption).foregroundColor(.secondary)
+            }
+            Spacer()
+            Button(archived ? "Restore" : "Archive") { rows.setArchived(!archived, for: plan) }
+                .buttonStyle(BorderlessButtonStyle())
+                .frame(minHeight: 44)
+        }
+    }
+
+    var body: some View {
+        let rows = PlanRows(Array(plans), organizer.layout)
+        List {
+            Section(header: Text("Active"), footer: Text("Drag to reorder. Archiving keeps routines and workout history.")) {
+                if rows.active.isEmpty { Text("No active plans").foregroundColor(.secondary) }
+                ForEach(rows.active) { plan in row(plan, archived: false, rows: rows) }
+                    .onMove { rows.move($0, to: $1) }
+            }
+            if !rows.archived.isEmpty {
+                Section(header: Text("Archived")) {
+                    ForEach(rows.archived) { plan in row(plan, archived: true, rows: rows) }
+                }
             }
         }
-        return false
-    }
-    
-    private func deleteAt(offsets: IndexSet) {
-        let workoutPlans = self.workoutPlans
-        for i in offsets {
-            self.managedObjectContext.delete(workoutPlans[i])
-        }
-        self.managedObjectContext.saveOrCrash()
+        .environment(\.editMode, .constant(.active))
+        .listStyleCompat_InsetGroupedListStyle()
+        .navigationBarTitle("Manage Plans", displayMode: .inline)
     }
 }
 
@@ -127,6 +180,7 @@ private struct WorkoutPlanCell: View {
     @Environment(\.managedObjectContext) var managedObjectContext
     
     @ObservedObject var workoutPlan: WorkoutPlan
+    let rows: PlanRows
     
     var body: some View {
         NavigationLink(destination: WorkoutPlanView(workoutPlan: workoutPlan)) {
@@ -134,6 +188,15 @@ private struct WorkoutPlanCell: View {
                 Text(workoutPlan.displayTitle).font(.headline)
             }
             .contextMenu {
+                if let index = rows.active.firstIndex(of: workoutPlan) {
+                    if index > 0 {
+                        Button("Move Up") { rows.move(IndexSet(integer: index), to: index - 1) }
+                    }
+                    if index + 1 < rows.active.count {
+                        Button("Move Down") { rows.move(IndexSet(integer: index), to: index + 2) }
+                    }
+                }
+                Button("Archive Plan") { rows.setArchived(true, for: workoutPlan) }
                 Button(action: {
                     _ = self.workoutPlan.duplicate(context: self.managedObjectContext)
                     self.managedObjectContext.saveOrCrash()

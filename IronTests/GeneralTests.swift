@@ -161,3 +161,34 @@ extension GeneralTests {
         XCTAssertEqual(evaluate(exercise), 82.5)
     }
 }
+
+extension GeneralTests {
+    func testPlanOrderKeepsArchivedSlotsAndSurvivesBackup() throws {
+        let a = UUID(), b = UUID(), c = UUID(), d = UUID()
+        var layout = PlanLayout(order: [a, b, c], archived: [b])
+        layout.reorderActive([c, a])
+        XCTAssertEqual(layout.order, [c, b, a])
+        let data = try JSONEncoder().encode(layout)
+        let restored = try JSONDecoder().decode(PlanLayout.self, from: data)
+        XCTAssertEqual(restored, layout)
+        XCTAssertEqual(restored.reconciled(with: [a, b, c, d]).order, [c, b, a, d])
+        XCTAssertEqual(restored.reconciled(with: [a, c]).archived, [])
+        layout.archived.remove(b)
+        XCTAssertEqual(layout.order, [c, b, a])
+    }
+
+    func testRelativeMuscleLoadUsesOnePeakAcrossBothSides() {
+        var load = MuscleLoad()
+        XCTAssertEqual(load.relativeLoad("chest"), 0)
+        load.add(primary: ["pectoralis major"], secondary: ["triceps brachii"], count: 2)
+        XCTAssertEqual(load.relativeLoad("chest"), 1)
+        XCTAssertEqual(load.relativeLoad("triceps"), 0.5)
+        load.add(primary: ["latissimus dorsi"], secondary: [], count: 8)
+        XCTAssertEqual(load.relativeLoad("latissimus"), 1)
+        XCTAssertEqual(load.relativeLoad("chest"), 0.25)
+        XCTAssertEqual(load.relativeLoad("triceps"), 0.125)
+        load.add(primary: ["pectoralis major"], secondary: [], count: 6)
+        XCTAssertEqual(load.relativeLoad("chest"), 1)
+        XCTAssertEqual(load.relativeLoad("latissimus"), 1)
+    }
+}
