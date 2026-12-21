@@ -1,6 +1,15 @@
 name: Build Iron IPA
 on:
   workflow_dispatch:
+    inputs:
+      runner:
+        description: macOS build host
+        type: choice
+        default: macos-26
+        options:
+          - macos-26
+          - macos-15
+          - macos-15-intel
   push:
     branches: [main]
     paths: ['.github/workflows/ipa.yml']
@@ -10,7 +19,7 @@ permissions:
 
 jobs:
   ipa:
-    runs-on: macos-26
+    runs-on: ${{ inputs.runner || 'macos-15-intel' }}
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
