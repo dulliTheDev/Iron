@@ -183,7 +183,7 @@ private struct PinnedChartSelectorSheet: View {
                 Circle().fill(exercise.muscleGroupColor).frame(width: 10, height: 10)
                 Text(exercise.title).selectionLabel()
                 if pinnedChartsStore.pinnedCharts.contains(where: { $0.exerciseUuid == exercise.uuid }) {
-                    Image(systemName: "pin.fill").foregroundColor(.secondary).accessibilityLabel("Pinned")
+                    Image(systemName: "pin.fill").foregroundColor(.secondary).accessibility(label: Text("Pinned"))
                 }
             }
         }
@@ -256,7 +256,7 @@ private struct ChartConfiguration: View {
                     Text(metric.explanation).font(.subheadline).foregroundColor(.secondary)
                 }.selectionLabel()
                 if pinned {
-                    Image(systemName: "pin.fill").foregroundColor(.secondary).accessibilityLabel("Already pinned")
+                    Image(systemName: "pin.fill").foregroundColor(.secondary).accessibility(label: Text("Already pinned"))
                 } else if current == metric {
                     Image(systemName: "checkmark.circle.fill").foregroundColor(.accentColor)
                 }
