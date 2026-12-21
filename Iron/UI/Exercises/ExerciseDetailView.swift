@@ -238,21 +238,21 @@ struct ExerciseDetailView : View {
             ActionSheet(title: Text("Exercise"), message: nil, buttons: options)
         }
         .navigationBarTitle(Text(exercise.title), displayMode: .inline)
-        .navigationBarItems(trailing:
-            HStack(spacing: NAVIGATION_BAR_SPACING) {
-                Button(action: {
-                    self.showOptionsMenu = true
-                }) {
-                    Image(systemName: "ellipsis")
-                        .padding([.leading, .top, .bottom])
-                }
-                if exercise.isCustom {
-                    Button("Edit") {
-                        self.activeSheet = .editExercise
-                    }
+        .detailActions(legacy: { showOptionsMenu = true }, actions: {
+            if #available(iOS 14, *) {
+                Button(action: { activeSheet = .history }) { Label("History", systemImage: "clock") }
+                Button(action: { activeSheet = .statistics }) { Label("Statistics", systemImage: "chart.bar") }
+                if exerciseStore.isHidden(exercise: exercise) {
+                    Button(action: { exerciseStore.show(exercise: exercise) }) { Label("Unhide", systemImage: "eye") }
+                } else if !exercise.isCustom {
+                    Button(action: { exerciseStore.hide(exercise: exercise) }) { Label("Hide", systemImage: "eye.slash") }
                 }
             }
-        )
+        }, edit: {
+            if exercise.isCustom {
+                Button("Edit") { activeSheet = .editExercise }
+            }
+        })
     }
 }
 

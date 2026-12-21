@@ -28,7 +28,6 @@ struct ContentView : View {
             .onReceive(NotificationCenter.default.publisher(for: .NSManagedObjectContextDidSave, object: WorkoutDataStorage.shared.persistentContainer.viewContext).receive(on: RunLoop.main)) { _ in
                 if #available(iOS 16.2, *) { LiveWorkout.refresh() }
             }
-            .edgesIgnoringSafeArea([.top, .bottom])
             .onReceive(NotificationCenter.default.publisher(for: Notification.Name.RestoreFromBackup)) { output in
                 guard let backupData = output.userInfo?[restoreFromBackupDataUserInfoKey] as? Data else { return }
                 self.restoreBackupData = IdentifiableHolder(value: backupData)

@@ -16,12 +16,15 @@ enum WorkoutExerciseChartData {
     }
     
     static func yAxisValueFormatter(for measurementType: MeasurementType, weightUnit: WeightUnit) -> AxisValueFormatter {
-        DefaultAxisValueFormatter(decimals: 0)
+        if measurementType == .workingWeight {
+            return DefaultAxisValueFormatter(formatter: weightUnit.numberFormatter)
+        }
+        return DefaultAxisValueFormatter(decimals: 0)
     }
     
     static func ballonValueFormatter(for measurementType: MeasurementType, weightUnit: WeightUnit) -> BalloonValueFormatter {
         switch measurementType {
-        case .oneRM, .totalWeight:
+        case .oneRM, .totalWeight, .workingWeight:
             return WorkoutExerciseChartDataGenerator.DateBalloonValueFormatter(yUnit: weightUnit.unit.symbol)
         case .totalSets, .totalRepetitions:
             return WorkoutExerciseChartDataGenerator.DateBalloonValueFormatter(yUnit: nil)
@@ -30,6 +33,16 @@ enum WorkoutExerciseChartData {
 
     static func evaluator(for measurementType: MeasurementType, weightUnit: WeightUnit, maxRepetitionsForOneRepMax: Int) -> WorkoutExerciseChartDataGenerator.Evaluator {
         switch measurementType {
+        case .workingWeight:
+            return { entry in
+                let sets = entry.workoutSets?.array as? [WorkoutSet] ?? []
+                return sets.filter {
+                    $0.isCompleted && $0.repetitionsValue > 0 && $0.weightValue > 0 &&
+                    $0.tagValue != .warmUp && $0.tagValue != .dropSet
+                }.map { $0.weightValue }.max().map {
+                    WeightUnit.convert(weight: $0, from: .metric, to: weightUnit)
+                }
+            }
         case .oneRM:
             return {
                 $0.workoutSets?
@@ -53,6 +66,7 @@ enum WorkoutExerciseChartData {
     
     // MARK: - Enums
     enum MeasurementType: String, CaseIterable {
+        case workingWeight
         case oneRM
         case totalWeight
         case totalSets
@@ -60,6 +74,8 @@ enum WorkoutExerciseChartData {
 
         var title: String {
             switch self {
+            case .workingWeight:
+                return "Working Weight"
             case .oneRM:
                 return "Estimated 1RM"
             case .totalWeight:

@@ -10,6 +10,7 @@ import SwiftUI
 import WorkoutDataKit
 
 struct ExerciseChartViewCell : View {
+    @EnvironmentObject var settingsStore: SettingsStore
     var exercise: Exercise
     var measurementType: WorkoutExerciseChartData.MeasurementType
     
@@ -24,7 +25,11 @@ struct ExerciseChartViewCell : View {
                 .font(.subheadline)
                 .foregroundColor(exercise.muscleGroupColor)
             
-            Text(measurementType.title).font(.headline)
+            if measurementType == .workingWeight {
+                Text("Working Weight (\(settingsStore.weightUnit.unit.symbol))").font(.headline)
+            } else {
+                Text(measurementType.title).font(.headline)
+            }
             
             Divider()
             

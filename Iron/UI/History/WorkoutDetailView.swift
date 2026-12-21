@@ -155,17 +155,20 @@ struct WorkoutDetailView : View {
         }
         .listStyleCompat_InsetGroupedListStyle()
         .navigationBarTitle(Text(workout.displayTitle(in: exerciseStore.exercises)), displayMode: .inline)
-        .navigationBarItems(trailing:
-            HStack(spacing: NAVIGATION_BAR_SPACING) {
+        .detailActions(legacy: { showingOptionsMenu = true }, actions: {
+            if #available(iOS 14, *) {
                 Button(action: {
-                    self.showingOptionsMenu = true
-                }) {
-                    Image(systemName: "ellipsis")
-                        .padding([.leading, .top, .bottom])
-                }
-                EditButton()
+                    guard let text = workout.logText(in: exerciseStore.exercises, weightUnit: settingsStore.weightUnit) else { return }
+                    activityItems = [text]
+                }) { Label("Share", systemImage: "square.and.arrow.up") }
+                Button(action: {
+                    Self.repeatWorkout(workout: workout, settingsStore: settingsStore, sceneState: sceneState)
+                }) { Label("Repeat", systemImage: "repeat") }
+                Button(action: {
+                    Self.repeatWorkoutBlank(workout: workout, settingsStore: settingsStore, sceneState: sceneState)
+                }) { Label("Repeat (Blank)", systemImage: "doc") }
             }
-        )
+        }, edit: { EditButton() })
         .sheet(isPresented: $showingExerciseSelectorSheet) {
             AddExercisesSheet(
                 exercises: self.exerciseStore.shownExercises,

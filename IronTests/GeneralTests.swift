@@ -136,3 +136,28 @@ extension GeneralTests {
         XCTAssertEqual(try TrainingCSV.load(String(decoding: output, as: UTF8.self), into: second.viewContext, known: [exercise]), 1)
     }
 }
+
+extension GeneralTests {
+    func testWorkingWeight() {
+        let container = setUpInMemoryNSPersistentContainer()
+        let context = container.viewContext
+        let exercise = WorkoutExercise.create(context: context)
+        func add(_ kg: Double, _ reps: Int16, tag: WorkoutSetTag? = nil, completed: Bool = true) {
+            let set = WorkoutSet.create(context: context)
+            set.weightValue = kg
+            set.repetitionsValue = reps
+            set.tagValue = tag
+            set.isCompleted = completed
+            exercise.addToWorkoutSets(set)
+        }
+        let evaluate = WorkoutExerciseChartData.evaluator(for: .workingWeight, weightUnit: .metric, maxRepetitionsForOneRepMax: 10)
+        add(100, 2, tag: .warmUp)
+        add(95, 4, tag: .dropSet)
+        add(110, 0)
+        add(120, 5, completed: false)
+        XCTAssertNil(evaluate(exercise))
+        add(80, 7)
+        add(82.5, 4, tag: .failure)
+        XCTAssertEqual(evaluate(exercise), 82.5)
+    }
+}

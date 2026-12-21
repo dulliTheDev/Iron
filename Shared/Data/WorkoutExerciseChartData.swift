@@ -83,7 +83,7 @@ extension WorkoutExerciseChartDataGenerator {
         let yAxisValueFormatter = DefaultAxisValueFormatter(formatter: {
             let formatter = NumberFormatter()
             formatter.minimumFractionDigits = 0
-            formatter.maximumFractionDigits = 1
+            formatter.maximumFractionDigits = 3
             formatter.usesGroupingSeparator = true
             return formatter
         }())

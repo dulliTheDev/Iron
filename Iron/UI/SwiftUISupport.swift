@@ -120,3 +120,30 @@ extension View {
             .contentShape(Rectangle())
     }
 }
+
+extension View {
+    @ViewBuilder
+    func detailActions<Actions: View, Edit: View>(
+        legacy: @escaping () -> Void,
+        @ViewBuilder actions: () -> Actions,
+        @ViewBuilder edit: () -> Edit
+    ) -> some View {
+        if #available(iOS 14, *) {
+            let menu = Menu(content: actions) {
+                Label("More actions", systemImage: "ellipsis")
+            }
+            let editor = edit()
+            self.toolbar {
+                ToolbarItemGroup(placement: .navigationBarTrailing) {
+                    menu
+                    editor
+                }
+            }
+        } else {
+            self.navigationBarItems(trailing: HStack(spacing: 16) {
+                Button(action: legacy) { Image(systemName: "ellipsis") }
+                edit()
+            })
+        }
+    }
+}
