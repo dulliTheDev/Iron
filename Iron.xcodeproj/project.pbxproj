@@ -318,6 +318,7 @@
 		8AC8063D22BAC54200086032 /* FeedView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8AC8063C22BAC54200086032 /* FeedView.swift */; };
 		ABC0003D22BAC54200086032 /* TrainingCoach.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABC0003C22BAC54200086032 /* TrainingCoach.swift */; };
 		ABC0103D22BAC54200086032 /* TrainingDashboard.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABC0103C22BAC54200086032 /* TrainingDashboard.swift */; };
+		ABC0403D22BAC54200086032 /* MuscleMap.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABC0403C22BAC54200086032 /* MuscleMap.swift */; };
 		ABC0203D22BAC54200086032 /* TrainingCSV.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABC0203C22BAC54200086032 /* TrainingCSV.swift */; };
 		ABC0303D22BAC54200086032 /* LiveWorkout.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABC0303C22BAC54200086032 /* LiveWorkout.swift */; };
 		8AC8064422BADC1B00086032 /* ActivityWorkoutsPerWeekCell.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8AC8064322BADC1B00086032 /* ActivityWorkoutsPerWeekCell.swift */; };
@@ -701,6 +702,7 @@
 		8AC8063C22BAC54200086032 /* FeedView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeedView.swift; sourceTree = "<group>"; };
 		ABC0003C22BAC54200086032 /* TrainingCoach.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrainingCoach.swift; sourceTree = "<group>"; };
 		ABC0103C22BAC54200086032 /* TrainingDashboard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrainingDashboard.swift; sourceTree = "<group>"; };
+		ABC0403C22BAC54200086032 /* MuscleMap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MuscleMap.swift; sourceTree = "<group>"; };
 		ABC0203C22BAC54200086032 /* TrainingCSV.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrainingCSV.swift; sourceTree = "<group>"; };
 		ABC0303C22BAC54200086032 /* LiveWorkout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveWorkout.swift; sourceTree = "<group>"; };
 		8AC8064322BADC1B00086032 /* ActivityWorkoutsPerWeekCell.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivityWorkoutsPerWeekCell.swift; sourceTree = "<group>"; };
@@ -1450,6 +1452,7 @@
 				8AC8063C22BAC54200086032 /* FeedView.swift */,
 				ABC0003C22BAC54200086032 /* TrainingCoach.swift */,
 				ABC0103C22BAC54200086032 /* TrainingDashboard.swift */,
+				ABC0403C22BAC54200086032 /* MuscleMap.swift */,
 				ABC0203C22BAC54200086032 /* TrainingCSV.swift */,
 				ABC0303C22BAC54200086032 /* LiveWorkout.swift */,
 				8AC8064322BADC1B00086032 /* ActivityWorkoutsPerWeekCell.swift */,
@@ -2104,6 +2107,7 @@
 				8AC8063D22BAC54200086032 /* FeedView.swift in Sources */,
 				ABC0003D22BAC54200086032 /* TrainingCoach.swift in Sources */,
 				ABC0103D22BAC54200086032 /* TrainingDashboard.swift in Sources */,
+				ABC0403D22BAC54200086032 /* MuscleMap.swift in Sources */,
 				ABC0203D22BAC54200086032 /* TrainingCSV.swift in Sources */,
 				ABC0303D22BAC54200086032 /* LiveWorkout.swift in Sources */,
 				8AB5213E23999ED4008064B2 /* WorkoutDataStorage+shared.swift in Sources */,

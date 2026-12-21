@@ -22,7 +22,7 @@ struct ContentView : View {
     var body: some View {
         tabView
             .onAppear { if #available(iOS 16.2, *) { LiveWorkout.refresh() } }
-            .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+            .onReceive(RestTimerStore.shared.objectWillChange.receive(on: RunLoop.main)) { _ in
                 if #available(iOS 16.2, *) { LiveWorkout.refresh() }
             }
             .onReceive(NotificationCenter.default.publisher(for: .NSManagedObjectContextDidSave, object: WorkoutDataStorage.shared.persistentContainer.viewContext).receive(on: RunLoop.main)) { _ in
@@ -59,19 +59,19 @@ struct ContentView : View {
                 HistoryView()
                     .tag(SceneState.Tab.history.rawValue)
                     .tabItem {
-                        Label("History", systemImage: "clock")
+                        Label("History", systemImage: "clock.arrow.circlepath")
                     }
 
                 WorkoutTab()
                     .tag(SceneState.Tab.workout.rawValue)
                     .tabItem {
-                        Label("Workout", systemImage: "plus.diamond")
+                        Label("Workout", systemImage: "play.circle")
                     }
 
                 ExerciseMuscleGroupsView()
                     .tag(SceneState.Tab.exercises.rawValue)
                     .tabItem {
-                        Label("Exercises", systemImage: "tray.full")
+                        Label("Exercises", systemImage: "list.bullet")
                     }
 
                 SettingsView()
@@ -95,7 +95,7 @@ struct ContentView : View {
                 HistoryView()
                     .productionEnvironment()
                     .hostingController()
-                    .tabItem(title: "History", image: UIImage(systemName: "clock"), tag: 1),
+                    .tabItem(title: "History", image: UIImage(systemName: "clock.arrow.circlepath"), tag: 1),
 
                 WorkoutTab()
                     .productionEnvironment()
@@ -105,7 +105,7 @@ struct ContentView : View {
                 ExerciseMuscleGroupsView()
                     .productionEnvironment()
                     .hostingController()
-                    .tabItem(title: "Exercises", image: UIImage(systemName: "tray.full"), tag: 3),
+                    .tabItem(title: "Exercises", image: UIImage(systemName: "list.bullet"), tag: 3),
 
                 SettingsView()
                     .productionEnvironment()

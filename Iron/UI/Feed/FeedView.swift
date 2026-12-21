@@ -60,17 +60,7 @@ struct FeedView : View {
                     Label("Training volume & muscle groups", systemImage: "chart.bar.fill")
                 }
             }
-            Section {
-                ActivityCalendarViewCell()
-            }
-
-            Section {
-                ActivityWorkoutsPerWeekCell()
-            }
-
-            Section {
-                ActivitySummaryLast7DaysCell()
-            }
+            Section { ActivitySummaryLast7DaysCell() }
 
             Button(action: {
                 activeSheet = .pinnedChartSelector
@@ -89,10 +79,11 @@ struct FeedView : View {
                 }
             }
 
-
+            Section { ActivityCalendarViewCell() }
+            Section { ActivityWorkoutsPerWeekCell() }
         }
         .listStyleCompat_InsetGroupedListStyle()
-        .navigationBarTitle(Text("Feed"))
+        .navigationBarTitle(Text("Overview"))
         .navigationBarItems(trailing: Button("Edit") { activeSheet = .pinnedChartEditor })
         .sheet(item: $activeSheet) { type in
             sheetView(type: type).selectionSheet()

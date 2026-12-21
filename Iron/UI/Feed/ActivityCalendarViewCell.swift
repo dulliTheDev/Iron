@@ -13,13 +13,8 @@ struct ActivityCalendarViewCell: View {
     
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Activity")
-                .bold()
-                .font(.subheadline)
-                .foregroundColor(.accentColor)
-            
             HStack {
-                Text("Workouts Last 28 Days")
+                Text("Last 28 days")
                     .font(.headline)
                 
                 Spacer()

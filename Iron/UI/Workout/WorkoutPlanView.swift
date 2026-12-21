@@ -9,7 +9,53 @@
 import SwiftUI
 import WorkoutDataKit
 
+extension WorkoutPlan {
+    var orderedRoutines: [WorkoutRoutine] { workoutRoutines?.array as? [WorkoutRoutine] ?? [] }
+
+    func moveActive(_ active: [WorkoutRoutine], from source: IndexSet, to destination: Int) {
+        var reordered = active
+        reordered.move(fromOffsets: source, toOffset: destination)
+        // Keep archived slots intact so a restore returns to the previous position.
+        let visible = Set(active)
+        var iterator = reordered.makeIterator()
+        let result = orderedRoutines.map { visible.contains($0) ? (iterator.next() ?? $0) : $0 }
+        workoutRoutines = NSOrderedSet(array: result)
+        managedObjectContext?.saveOrCrash()
+    }
+}
+
+struct RoutineActions: View {
+    @ObservedObject var plan: WorkoutPlan
+    let routine: WorkoutRoutine
+    @ObservedObject private var archive = RoutineArchive.shared
+
+    var body: some View {
+        let active = plan.orderedRoutines.filter { !archive.contains($0) }
+        Group {
+            if let i = active.firstIndex(of: routine) {
+                if i > 0 {
+                    Button(action: { plan.moveActive(active, from: IndexSet(integer: i), to: i - 1) }) {
+                        Text("Move Up")
+                        Image(systemName: "arrow.up")
+                    }
+                }
+                if i + 1 < active.count {
+                    Button(action: { plan.moveActive(active, from: IndexSet(integer: i), to: i + 2) }) {
+                        Text("Move Down")
+                        Image(systemName: "arrow.down")
+                    }
+                }
+                Button(action: { archive.setArchived(true, routine: routine) }) {
+                    Text("Archive")
+                    Image(systemName: "archivebox")
+                }
+            }
+        }
+    }
+}
+
 struct WorkoutPlanView: View {
+    @ObservedObject private var archive = RoutineArchive.shared
     @EnvironmentObject var exerciseStore: ExerciseStore
     @Environment(\.managedObjectContext) var managedObjectContext
     
@@ -36,10 +82,11 @@ struct WorkoutPlanView: View {
     }
     
     private var workoutRoutines: [WorkoutRoutine] {
-        workoutPlan.workoutRoutines?.array as? [WorkoutRoutine] ?? []
+        workoutPlan.orderedRoutines.filter { !archive.contains($0) }
     }
     
     var body: some View {
+        let archived = workoutPlan.orderedRoutines.filter { archive.contains($0) }
         List {
             Section {
                 TextField("Title", text: workoutPlanTitle, onEditingChanged: { isEditingTextField in
@@ -48,7 +95,7 @@ struct WorkoutPlanView: View {
                     }
                 })
             }
-            Section(header: Text("Routines".uppercased())) {
+            Section(header: Text("Routines"), footer: Text("Hold a routine to move or archive it. Tap Edit to drag routines.")) {
                 ForEach(workoutRoutines) { workoutRoutine in
                     NavigationLink(destination: WorkoutRoutineView(workoutRoutine: workoutRoutine)) {
                         VStack(alignment: .leading) {
@@ -59,6 +106,7 @@ struct WorkoutPlanView: View {
                                 .font(.caption)
                         }
                     }
+                    .contextMenu { RoutineActions(plan: workoutPlan, routine: workoutRoutine) }
                 }
                 .onDelete { offsets in
                     if self.needsConfirmBeforeDelete(offsets: offsets) {
@@ -68,10 +116,7 @@ struct WorkoutPlanView: View {
                     }
                 }
                 .onMove { source, destination in
-                    var workoutRoutines = self.workoutRoutines
-                    workoutRoutines.move(fromOffsets: source, toOffset: destination)
-                    self.workoutPlan.workoutRoutines = NSOrderedSet(array: workoutRoutines)
-                    self.managedObjectContext.saveOrCrash()
+                    workoutPlan.moveActive(workoutRoutines, from: source, to: destination)
                 }
                 
                 Button(action: {
@@ -83,17 +128,33 @@ struct WorkoutPlanView: View {
                     }
                 }
             }
+            if !archived.isEmpty {
+                Section(header: Text("Archived")) {
+                    ForEach(archived) { routine in
+                        HStack {
+                            VStack(alignment: .leading) {
+                                Text(routine.displayTitle).font(.headline)
+                                Text(routine.subtitle(in: exerciseStore.exercises))
+                                    .font(.caption).foregroundColor(.secondary).lineLimit(2)
+                            }
+                            Spacer()
+                            Button("Restore") { archive.setArchived(false, routine: routine) }
+                                .buttonStyle(BorderlessButtonStyle())
+                        }
+                    }
+                }
+            }
         }
         .listStyleCompat_InsetGroupedListStyle()
         .navigationBarTitle(Text(workoutPlan.displayTitle), displayMode: .inline)
         .navigationBarItems(trailing: EditButton())
-        .actionSheet(item: $offsetsToDelete) { offsets in
-            ActionSheet(title: Text("This cannot be undone."), buttons: [
+        .alert(item: $offsetsToDelete) { offsets in
+            Alert(title: Text("Delete this routine?"), message: Text("Archive it instead if you may need it again."), primaryButton:
                 .destructive(Text("Delete Workout Routine"), action: {
                     self.deleteAt(offsets: offsets)
                 }),
-                .cancel()
-            ])
+                secondaryButton: .cancel()
+            )
         }
     }
     

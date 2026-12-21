@@ -119,10 +119,13 @@ private struct WorkoutCell: View {
     }
     
     var body: some View {
-        HStack {
-            VStack(alignment: .leading) {
+        HStack(spacing: 12) {
+            workout.muscleGroupImage(in: self.exerciseStore.exercises)
+                .frame(width: 38, height: 38)
+                .background(Circle().fill(workout.muscleGroupColor(in: exerciseStore.exercises).opacity(0.12)))
+            VStack(alignment: .leading, spacing: 4) {
                 Text(workout.displayTitle(in: self.exerciseStore.exercises))
-                    .font(.body)
+                    .font(.headline)
                 
                 Text(Workout.dateFormatter.string(from: workout.start, fallback: "Unknown date"))
                     .font(.caption)
@@ -151,8 +154,7 @@ private struct WorkoutCell: View {
                     )
             }
             
-            workout.muscleGroupImage(in: self.exerciseStore.exercises)
-        }
+        }.padding(.vertical, 5)
     }
 }
 

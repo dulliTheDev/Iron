@@ -71,6 +71,8 @@ struct TimerBannerView: View {
             }
 
             Spacer()
+            Divider().frame(height: 20)
+            Spacer()
 
             Button(action: {
                 self.activeSheet = .restTimer
@@ -87,8 +89,11 @@ struct TimerBannerView: View {
                 .padding()
             }
         }
-        .background(Color(.systemFill).opacity(0.5))
-//        .background(VisualEffectView(effect: UIBlurEffect(style: .systemMaterial)))
+        .background(Color(UIColor.secondarySystemGroupedBackground))
+        .clipShape(Capsule())
+        .padding(.horizontal, 16)
+        .padding(.top, 6)
+        .background(Color(UIColor.systemGroupedBackground))
         .sheet(item: $activeSheet) { sheet in
             if sheet == .editTime {
                 self.editTimeSheet.selectionSheet()

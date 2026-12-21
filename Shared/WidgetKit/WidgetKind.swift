@@ -31,5 +31,6 @@ struct IronActivity: ActivityAttributes {
         let start: Date
         let completed: Int
         let total: Int
+        let restEnd: Date?
     }
 }

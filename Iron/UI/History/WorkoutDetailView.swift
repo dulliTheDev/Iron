@@ -93,6 +93,9 @@ struct WorkoutDetailView : View {
                     .listRowBackground(workout.muscleGroupColor(in: self.exerciseStore.exercises))
                     .environment(\.colorScheme, .dark) // TODO: check whether accent color is actually dark
             }
+            if #available(iOS 15, *) {
+                Section("Muscle load") { WorkoutMuscles(workout: workout) }
+            }
             
             // editMode still doesn't work in 13.1 beta2
 //            if editMode?.wrappedValue == .active {

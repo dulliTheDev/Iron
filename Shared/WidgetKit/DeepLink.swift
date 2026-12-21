@@ -10,6 +10,7 @@ import Foundation
 
 enum DeepLink: String {
     case startWorkout
+    case currentWorkout
 }
 
 extension DeepLink {

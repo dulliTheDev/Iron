@@ -48,6 +48,9 @@ struct WorkoutLog: View {
                     .listRowBackground(workout.muscleGroupColor(in: exerciseStore.exercises))
                     .environment(\.colorScheme, .dark) // TODO: check whether accent color is actually dark
             }
+            if #available(iOS 15, *) {
+                Section("Muscle load") { WorkoutMuscles(workout: workout) }
+            }
             Section {
                 ForEach(workout.workoutExercisesWhereNotAllSetsAreUncompleted ?? []) {
                     self.workoutExerciseView(workoutExercise: $0)

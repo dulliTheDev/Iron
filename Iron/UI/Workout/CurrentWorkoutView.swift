@@ -21,7 +21,9 @@ struct CurrentWorkoutView: View {
     
     @ObservedObject var workout: Workout
     
-    @State private var showingCancelActionSheet = false
+    var onFinished: (Workout) -> Void = { _ in }
+    @State private var confirmDiscard = false
+    @State private var editingNotes = false
     @State private var activeSheet: SheetType?
     
     private enum SheetType: Identifiable {
@@ -126,11 +128,7 @@ struct CurrentWorkoutView: View {
         VStack(spacing: 0) {
             // on the iPad we have two columns at once so we already have a TimerBannerView
             if UIDevice.current.userInterfaceIdiom != .pad {
-                if #available(iOS 15.0, *) {
-                    Divider()
-                }
                 TimerBannerView(workout: workout)
-                Divider()
             }
             WorkoutExerciseDetailView(workoutExercise: workoutExercise)
                 .layoutPriority(1)
@@ -139,37 +137,30 @@ struct CurrentWorkoutView: View {
     }
 
     private func workoutExerciseCell(workoutExercise: WorkoutExercise) -> some View {
-        let text: String?
-        if let totalSets = workoutExercise.workoutSets?.count, totalSets > 0, let completedSets = workoutExercise.numberOfCompletedSets{
-            text = "\(completedSets) / \(totalSets)"
-        } else {
-            text = nil
-        }
-        let isCompleted = workoutExercise.isCompleted ?? false
-        
-        return HStack {
-            NavigationLink(destination:
-                    currentWorkoutExerciseDetailView(workoutExercise: workoutExercise)
-                ) {
-                VStack(alignment: .leading) {
-                    Text(workoutExercise.exercise(in: exerciseStore.exercises)?.title ?? "Unknown Exercise")
-                        .foregroundColor(isCompleted ? .secondary : .primary)
-                    text.map {
-                        Text($0)
-                            .font(.caption)
-                            .foregroundColor(.secondary)
-                    }
-                }
-                .layoutPriority(1) // without this the text is suddenly displayed multiline (because of the spacer below)
-                if isCompleted {
-                    Spacer()
-                    Image(systemName: "checkmark.circle.fill")
-                        .foregroundColor(.green)
-                }
-            }
+        let count = workoutExercise.workoutSets?.count ?? 0
+        let done = workoutExercise.numberOfCompletedSets ?? 0
+        let complete = count > 0 && done == count
+        let exercise = workoutExercise.exercise(in: exerciseStore.exercises)
+        return NavigationLink(destination: currentWorkoutExerciseDetailView(workoutExercise: workoutExercise)) {
+            HStack(spacing: 12) {
+                ZStack {
+                    Circle().stroke(Color(UIColor.systemFill), lineWidth: 3)
+                    Circle().trim(from: 0, to: CGFloat(done) / CGFloat(max(1, count)))
+                        .stroke(complete ? Color.green : Color.accentColor,
+                                style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                    if complete { Image(systemName: "checkmark").font(.caption.bold()).foregroundColor(.green) }
+                }.frame(width: 22, height: 22).accessibility(hidden: true)
+                Text(exercise?.title ?? "Unknown Exercise")
+                    .foregroundColor(complete ? .secondary : .primary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 4)
+                Text("\(done)/\(count)").font(.subheadline.monospacedDigit()).foregroundColor(.secondary)
+                    .fixedSize()
+            }.padding(.vertical, 6)
         }
     }
-    
+
     private var closeSheetButton: some View {
         Button("Close") {
             self.activeSheet = nil
@@ -177,7 +168,9 @@ struct CurrentWorkoutView: View {
     }
     
     private func finishWorkout() {
+        activeSheet = nil
         workout.finishOrCrash()
+        onFinished(workout)
         
         // haptic feedback
         let feedbackGenerator = UINotificationFeedbackGenerator()
@@ -229,41 +222,35 @@ struct CurrentWorkoutView: View {
     }
     
     private var cancelButton: some View {
-        Button("Cancel") {
-            if (self.workout.workoutExercises?.count ?? 0) == 0 {
-                // the workout is empty, do not need confirm to cancel
-                self.cancelWorkout()
-            } else {
-                guard UIDevice.current.userInterfaceIdiom != .pad else { // TODO: actionSheet not supported on iPad yet (13.2)
-                    self.cancelWorkout()
-                    return
-                }
-                self.showingCancelActionSheet = true
-            }
-        }
+        Button("Cancel") { confirmDiscard = true }
     }
-    
+
+    private var notes: some View {
+        VStack(spacing: 12) {
+            TextField("Title", text: workoutTitle, onEditingChanged: { editing in
+                if !editing { adjustAndSaveWorkoutTitleInput() }
+            })
+            Divider()
+            TextField("Comment", text: workoutComment, onEditingChanged: { editing in
+                if !editing { adjustAndSaveWorkoutCommentInput() }
+            })
+        }.padding(.vertical, 8)
+    }
+
     var body: some View {
         NavigationView {
             VStack(spacing: 0) {
-                if #available(iOS 15.0, *) {
-                    Divider()
-                }
                 TimerBannerView(workout: workout)
-                Divider()
                 List {
                     Section {
-                        // TODO: add clear button
-                        TextField("Title", text: workoutTitle, onEditingChanged: { isEditingTextField in
-                            if !isEditingTextField {
-                                self.adjustAndSaveWorkoutTitleInput()
+                        if #available(iOS 15, *) {
+                            DisclosureGroup(isExpanded: $editingNotes) { notes } label: {
+                                Label("Title & notes", systemImage: "square.and.pencil")
                             }
-                        })
-                        TextField("Comment", text: workoutComment, onEditingChanged: { isEditingTextField in
-                            if !isEditingTextField {
-                                self.adjustAndSaveWorkoutCommentInput()
-                            }
-                        })
+                            WorkoutMuscles(workout: workout, compact: true)
+                        } else {
+                            notes
+                        }
                     }
                     Section(header: Text("Exercises".uppercased())) {
                         ForEach(workoutExercises) { workoutExercise in
@@ -294,11 +281,14 @@ struct CurrentWorkoutView: View {
                     }
                     Section {
                         Button(action: {
+                            adjustAndSaveWorkoutTitleInput()
+                            adjustAndSaveWorkoutCommentInput()
                             self.activeSheet = .finish
                         }) {
                             HStack {
-                                Image(systemName: "checkmark")
-                                Text("Finish Workout")
+                                Image(systemName: "checkmark.circle.fill")
+                                Text("Finish Workout").font(.headline)
+                                Spacer()
                             }
                         }
                     }
@@ -315,14 +305,12 @@ struct CurrentWorkoutView: View {
         .sheet(item: $activeSheet) { type in
             self.sheetView(type: type).selectionSheet()
         }
-        .actionSheet(isPresented: $showingCancelActionSheet, content: {
-            ActionSheet(title: Text("This cannot be undone."), message: nil, buttons: [
-                .destructive(Text("Discard Workout"), action: {
-                    self.cancelWorkout()
-                }),
-                .cancel()
-            ])
-        })
+        .alert(isPresented: $confirmDiscard) {
+            Alert(title: Text("Discard workout?"),
+                  message: Text("All sets in this workout will be lost."),
+                  primaryButton: .destructive(Text("Discard Workout")) { cancelWorkout() },
+                  secondaryButton: .cancel(Text("Keep Training")))
+        }
     }
 }
 

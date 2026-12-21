@@ -8,8 +8,35 @@
 
 import Foundation
 import CoreData
+import Combine
 import WorkoutDataKit
 import os.log
+
+// Keep archival independent of the Core Data schema used by earlier stores.
+final class RoutineArchive: ObservableObject {
+    static let shared = RoutineArchive()
+    private static let key = "archivedWorkoutRoutines"
+    @Published private(set) var ids: Set<UUID> {
+        didSet { UserDefaults.standard.set(ids.map { $0.uuidString }, forKey: Self.key) }
+    }
+
+    private init() {
+        ids = Set((UserDefaults.standard.stringArray(forKey: Self.key) ?? []).compactMap(UUID.init(uuidString:)))
+    }
+
+    func contains(_ routine: WorkoutRoutine) -> Bool {
+        guard let id = routine.uuid else { return false }
+        return ids.contains(id)
+    }
+
+    func setArchived(_ archived: Bool, routine: WorkoutRoutine) {
+        guard let id = routine.uuid else { return }
+        if archived { ids.insert(id) } else { ids.remove(id) }
+    }
+
+    func replace(with restored: Set<UUID>) { ids = restored }
+}
+
 
 enum IronBackup {
     private struct IronBackup: Codable {
@@ -26,6 +53,7 @@ enum IronBackup {
         let customExercises: [Exercise]
         let workoutPlans: [WorkoutPlan]
         let workouts: [Workout]
+        let archivedRoutines: Set<UUID>
         
         // MARK: - Codable
         
@@ -34,6 +62,7 @@ enum IronBackup {
             case date
             case customExercises
             case workoutPlans
+            case archivedRoutines
             case workouts
         }
         
@@ -42,10 +71,13 @@ enum IronBackup {
             self.customExercises = customExercises
             self.workoutPlans = workoutPlans
             self.workouts = workouts
+            let routines = workoutPlans.flatMap { $0.workoutRoutines?.array as? [WorkoutRoutine] ?? [] }
+            archivedRoutines = RoutineArchive.shared.ids.intersection(routines.compactMap { $0.uuid })
         }
         
         init(from decoder: Decoder) throws {
             let container = try decoder.container(keyedBy: CodingKeys.self)
+            archivedRoutines = try container.decodeIfPresent(Set<UUID>.self, forKey: .archivedRoutines) ?? []
             version = try container.decode(Int.self, forKey: .version)
             date = try container.decode(Date.self, forKey: .date)
             customExercises = try container.decode([Exercise].self, forKey: .customExercises)
@@ -144,6 +176,7 @@ enum IronBackup {
         
         // if everything went well, save the changes
         try context.save()
+        RoutineArchive.shared.replace(with: workoutDataBackup.archivedRoutines)
         success = true
         os_log("Successfully restored backup data", log: .backup, type: .info)
     }

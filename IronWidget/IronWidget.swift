@@ -168,12 +168,29 @@ struct IronWidgets: WidgetBundle {
 struct WorkoutActivityWidget: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: IronActivity.self) { context in
-            HStack {
-                Label("Iron", systemImage: "dumbbell.fill").bold()
-                Spacer()
-                Text("\(context.state.completed)/\(context.state.total) sets")
-                Text(context.state.start, style: .timer).monospacedDigit().multilineTextAlignment(.trailing)
-            }.padding()
+            VStack(spacing: 10) {
+                HStack {
+                    Label("Iron", systemImage: "dumbbell.fill").font(.headline)
+                    Spacer()
+                    Text(context.state.start, style: .timer)
+                        .font(.title2.monospacedDigit().bold()).multilineTextAlignment(.trailing)
+                }
+                if context.state.total > 0 {
+                    ProgressView(value: Double(context.state.completed), total: Double(context.state.total))
+                        .tint(.orange)
+                }
+                HStack {
+                    Text("\(context.state.completed) of \(context.state.total) sets").font(.subheadline)
+                    Spacer()
+                    if let end = context.state.restEnd, end > Date.now {
+                        Image(systemName: "timer")
+                        Text(timerInterval: min(Date.now, end)...end, countsDown: true)
+                            .monospacedDigit().frame(width: 64)
+                    }
+                }
+            }
+            .padding()
+            .widgetURL(DeepLink.url(for: .currentWorkout))
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
@@ -192,6 +209,7 @@ struct WorkoutActivityWidget: Widget {
             } minimal: {
                 Image(systemName: "dumbbell.fill")
             }
+            .widgetURL(DeepLink.url(for: .currentWorkout))
         }
     }
 }

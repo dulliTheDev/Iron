@@ -23,12 +23,13 @@ struct ExerciseMuscleGroupsView : View {
                 .navigationBarTitle(Text(muscleGroup.capitalized), displayMode: .inline)
         ) {
             HStack {
-                Text(muscleGroup.capitalized)
-                Spacer()
-                Text("(\(exercises.count))")
-                    .foregroundColor(.secondary)
                 Exercise.imageFor(muscleGroup: muscleGroup)
                     .foregroundColor(Exercise.colorFor(muscleGroup: muscleGroup))
+                    .frame(width: 36, height: 36)
+                    .background(Circle().fill(Exercise.colorFor(muscleGroup: muscleGroup).opacity(0.12)))
+                Text(muscleGroup.capitalized).font(.headline)
+                Spacer()
+                Text("\(exercises.count)").font(.subheadline.monospacedDigit()).foregroundColor(.secondary)
             }
         }
     }

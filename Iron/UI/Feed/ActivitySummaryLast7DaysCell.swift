@@ -11,12 +11,7 @@ import SwiftUI
 struct ActivitySummaryLast7DaysCell: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Activity")
-                .bold()
-                .font(.subheadline)
-                .foregroundColor(.accentColor)
-            
-            Text("Summary Last 7 Days")
+            Text("Last 7 days")
                 .font(.headline)
             
             Divider()

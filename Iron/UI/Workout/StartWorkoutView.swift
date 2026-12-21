@@ -87,13 +87,13 @@ struct StartWorkoutView: View {
             }
             .listStyleCompat_InsetGroupedListStyle()
             .navigationBarTitle("Workout")
-            .actionSheet(item: $offsetsToDelete) { offsets in
-                ActionSheet(title: Text("This cannot be undone."), buttons: [
+            .alert(item: $offsetsToDelete) { offsets in
+                Alert(title: Text("Delete workout plan?"), message: Text("This removes active and archived routines."), primaryButton:
                     .destructive(Text("Delete Workout Plan"), action: {
                         self.deleteAt(offsets: offsets)
                     }),
-                    .cancel()
-                ])
+                    secondaryButton: .cancel()
+                )
             }
         }
         .navigationViewStyle(StackNavigationViewStyle())
@@ -141,19 +141,14 @@ private struct WorkoutPlanCell: View {
                     Text("Duplicate")
                     Image(systemName: "doc.on.doc")
                 }
-                Button(action: {
-                    self.managedObjectContext.delete(self.workoutPlan)
-                    self.managedObjectContext.saveOrCrash()
-                }) {
-                    Text("Delete")
-                    Image(systemName: "trash")
-                }
+
             }
         }
     }
 }
 
 private struct WorkoutPlanRoutines: View {
+    @ObservedObject private var archive = RoutineArchive.shared
     @EnvironmentObject var settingsStore: SettingsStore
     @EnvironmentObject var exerciseStore: ExerciseStore
     
@@ -162,7 +157,7 @@ private struct WorkoutPlanRoutines: View {
     @ObservedObject var workoutPlan: WorkoutPlan
     
     private var workoutRoutines: [WorkoutRoutine] {
-        workoutPlan.workoutRoutines?.array as? [WorkoutRoutine] ?? []
+        workoutPlan.orderedRoutines.filter { !archive.contains($0) }
     }
     
     var body: some View {
@@ -170,14 +165,19 @@ private struct WorkoutPlanRoutines: View {
             Button(action: {
                 workoutRoutine.createWorkout(context: self.managedObjectContext).startOrCrash()
             }) {
-                VStack(alignment: .leading) {
-                    Text(workoutRoutine.displayTitle).italic()
+                HStack(spacing: 12) {
+                    Image(systemName: "play.circle.fill").font(.title)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(workoutRoutine.displayTitle).font(.headline).foregroundColor(.primary)
                     Text(workoutRoutine.subtitle(in: self.exerciseStore.exercises))
                         .lineLimit(1)
                         .foregroundColor(.secondary)
                         .font(.caption)
-                }
+                    }
+                    Spacer()
+                }.contentShape(Rectangle()).padding(.vertical, 4)
             }
+            .contextMenu { RoutineActions(plan: workoutPlan, routine: workoutRoutine) }
         }
     }
 }

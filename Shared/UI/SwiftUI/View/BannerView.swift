@@ -37,7 +37,9 @@ struct BannerViewEntry : View, Identifiable {
     var body: some View {
         VStack {
             text
-                .font(.compatTitle2)
+                .font(.compatTitle2.monospacedDigit().weight(.semibold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.65)
             if detail != nil {
                 detail!
                     .font(.body)

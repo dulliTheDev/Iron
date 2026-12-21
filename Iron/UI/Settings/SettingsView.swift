@@ -12,26 +12,33 @@ import MessageUI
 struct SettingsView : View {
     @EnvironmentObject var settingsStore: SettingsStore
     
+    private func settingsLabel(_ title: LocalizedStringKey, icon: String) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: icon).foregroundColor(.accentColor).frame(width: 24)
+            Text(title)
+        }.padding(.vertical, 4)
+    }
+
     private var mainSection: some View {
         Section {
             NavigationLink(destination: GeneralSettingsView(), isActive: $generalSelected) {
-                Text("General")
+                settingsLabel("General", icon: "slider.horizontal.3")
             }
             
             if HealthSettingsView.isSupported {
                 NavigationLink(destination: HealthSettingsView()) {
-                    Text("Apple Health")
+                    settingsLabel("Apple Health", icon: "heart.fill")
                 }
             }
             
             if WatchSettingsView.isSupported {
                 NavigationLink(destination: WatchSettingsView()) {
-                    Text("Apple Watch")
+                    settingsLabel("Apple Watch", icon: "clock")
                 }
             }
             
             NavigationLink(destination: BackupAndExportView()) {
-                Text("Backup & Export")
+                settingsLabel("Backup & Export", icon: "icloud.and.arrow.up")
             }
         }
     }
@@ -40,7 +47,7 @@ struct SettingsView : View {
     private var aboutRatingAndSupportSection: some View {
         Section {
             NavigationLink(destination: AboutView()) {
-                Text("About")
+                settingsLabel("About", icon: "info.circle")
             }
 
             Button(action: {

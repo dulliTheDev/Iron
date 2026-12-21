@@ -28,6 +28,7 @@ struct TrainingDashboard: View {
         var sets = 0
         var reps = 0
         var muscles = [String: Int]()
+        var working: [WorkoutSet] = []
     }
 
     private var summary: [Week] {
@@ -37,6 +38,7 @@ struct TrainingDashboard: View {
             for entry in workout.workoutExercises?.array as? [WorkoutExercise] ?? [] {
                 let name = entry.exercise(in: store.exercises)?.muscleGroup ?? "other"
                 for set in entry.workingSets where set.isCompleted && set.repetitionsValue > 0 {
+                    result[i].working.append(set)
                     result[i].sets += 1
                     result[i].reps += Int(set.repetitionsValue)
                     result[i].volume += set.weightValue * Double(set.repetitionsValue)
@@ -76,6 +78,9 @@ struct TrainingDashboard: View {
                         ProgressView(value: peak > 0 ? week.volume / peak : 0)
                     }
                 }
+            }
+            Section("Muscle load") {
+                MuscleMap(load: MuscleLoad(sets: data.flatMap { $0.working }, exercises: store.exercises))
             }
             Section {
                 if names.isEmpty {
