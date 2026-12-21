@@ -133,7 +133,6 @@
 		8A86192E236DAB7000C1E96C /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A86192D236DAB7000C1E96C /* ContentView.swift */; };
 		8A861934236DAB7100C1E96C /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 8A861933236DAB7100C1E96C /* Assets.xcassets */; };
 		8A861937236DAB7100C1E96C /* Preview Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 8A861936236DAB7100C1E96C /* Preview Assets.xcassets */; };
-		8A86193B236DAB7100C1E96C /* WatchIron.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = 8A86191C236DAB6E00C1E96C /* WatchIron.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		8A861946236DAC0100C1E96C /* WatchConnectionManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A861945236DAC0100C1E96C /* WatchConnectionManager.swift */; };
 		8A861948236DB17C00C1E96C /* PhoneConnectionManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A861947236DB17C00C1E96C /* PhoneConnectionManager.swift */; };
 		8A8A9C752534E9840087FD46 /* WorkoutDataKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 8AB5210E23992ABC008064B2 /* WorkoutDataKit.framework */; };
@@ -419,13 +418,6 @@
 			remoteGlobalIDString = 8A861927236DAB7000C1E96C;
 			remoteInfo = "WatchIron Extension";
 		};
-		8A861939236DAB7100C1E96C /* PBXContainerItemProxy */ = {
-			isa = PBXContainerItemProxy;
-			containerPortal = 8A7D6E8C200BF92E00AA0FA7 /* Project object */;
-			proxyType = 1;
-			remoteGlobalIDString = 8A86191B236DAB6E00C1E96C;
-			remoteInfo = WatchIron;
-		};
 		8A8A9C772534E9840087FD46 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 8A7D6E8C200BF92E00AA0FA7 /* Project object */;
@@ -481,17 +473,6 @@
 				8AAFE34F2534AB3900CF03E5 /* IronWidgetExtension.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
-			runOnlyForDeploymentPostprocessing = 0;
-		};
-		8A86193C236DAB7100C1E96C /* Embed Watch Content */ = {
-			isa = PBXCopyFilesBuildPhase;
-			buildActionMask = 2147483647;
-			dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";
-			dstSubfolderSpec = 16;
-			files = (
-				8A86193B236DAB7100C1E96C /* WatchIron.app in Embed Watch Content */,
-			);
-			name = "Embed Watch Content";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		8A86193F236DAB7100C1E96C /* Embed Foundation Extensions */ = {
@@ -1598,14 +1579,12 @@
 				8A7D6E90200BF92E00AA0FA7 /* Sources */,
 				8A7D6E91200BF92E00AA0FA7 /* Frameworks */,
 				8A7D6E92200BF92E00AA0FA7 /* Resources */,
-				8A86193C236DAB7100C1E96C /* Embed Watch Content */,
 				8AB5211723992ABC008064B2 /* Embed Frameworks */,
 				8A60439B239C4DBB00CFB7C0 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
-				8A86193A236DAB7100C1E96C /* PBXTargetDependency */,
 				8AB5211423992ABC008064B2 /* PBXTargetDependency */,
 				8A604396239C4DBB00CFB7C0 /* PBXTargetDependency */,
 				8A604399239C4DBB00CFB7C0 /* PBXTargetDependency */,
@@ -2265,11 +2244,6 @@
 			isa = PBXTargetDependency;
 			target = 8A861927236DAB7000C1E96C /* WatchIron Extension */;
 			targetProxy = 8A86192A236DAB7000C1E96C /* PBXContainerItemProxy */;
-		};
-		8A86193A236DAB7100C1E96C /* PBXTargetDependency */ = {
-			isa = PBXTargetDependency;
-			target = 8A86191B236DAB6E00C1E96C /* WatchIron */;
-			targetProxy = 8A861939236DAB7100C1E96C /* PBXContainerItemProxy */;
 		};
 		8A8A9C782534E9840087FD46 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;

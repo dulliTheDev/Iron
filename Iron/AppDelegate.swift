@@ -22,7 +22,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         SettingsStore.migrateToAppGroupIfNecessary()
         ExerciseStore.migrateHiddenExercisesToAppGroupIfNecessary()
         
-        WatchConnectionManager.shared.activateSession()
+        if WatchSettingsView.isSupported { WatchConnectionManager.shared.activateSession() }
         Shortcuts.setShortcutSuggestions()
 //        Shortcuts.setRelevantShortcuts() // This doesn't work, the watch shows the suggestion but gets an error when executed (tested with iOS 13.4)
         if #available(iOS 14.0, *) {

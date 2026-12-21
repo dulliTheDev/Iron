@@ -34,7 +34,8 @@ struct WatchSettingsView: View {
 import WatchConnectivity
 extension WatchSettingsView {
     static var isSupported: Bool {
-        WCSession.isSupported()
+        let companion = Bundle.main.bundleURL.appendingPathComponent("Watch/WatchIron.app")
+        return FileManager.default.fileExists(atPath: companion.path) && WCSession.isSupported()
     }
 }
 

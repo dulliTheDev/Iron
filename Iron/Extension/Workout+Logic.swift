@@ -24,7 +24,7 @@ extension Workout {
         isCurrentWorkout = true
         try context.save() // this also checks that there is only one currentWorkout
         
-        if SettingsStore.shared.watchCompanion {
+        if WatchSettingsView.isSupported && SettingsStore.shared.watchCompanion {
             WatchConnectionManager.shared.prepareAndStartWatchWorkout(workout: self, startWatchCompanionErrorHandler: startWatchCompanionErrorHandler)
         }
         

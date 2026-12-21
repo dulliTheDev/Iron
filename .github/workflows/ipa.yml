@@ -51,6 +51,11 @@ jobs:
           test -f "$app/Iron"
           plutil -lint "$app/Info.plist"
           xcrun lipo "$app/Iron" -verify_arch arm64
+          # Keep both Siri extensions and Live Activities in every iPhone build.
+          test ! -e "$app/Watch"
+          for extension in IronIntents IronIntentsUI IronWidgetExtension; do
+            test -f "$app/PlugIns/$extension.appex/Info.plist"
+          done
           mkdir Payload
           ditto "$app" Payload/Iron.app
           ditto -c -k --keepParent Payload Iron-unsigned.ipa

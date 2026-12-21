@@ -134,7 +134,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         // Use this method to undo the changes made on entering the background.
         
         // prepareAndStartWatchWorkout() only works when the app is active (not in background), therefore it could be that we have to call it now
-        if SettingsStore.shared.watchCompanion && WatchConnectionManager.shared.currentWatchWorkoutUuid == nil {
+        if WatchSettingsView.isSupported && SettingsStore.shared.watchCompanion && WatchConnectionManager.shared.currentWatchWorkoutUuid == nil {
             // if the watch companion is enabled and we haven't (successfully) started a watch workout yet
             do {
                 // check if we have a workout running
