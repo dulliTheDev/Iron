@@ -2,7 +2,7 @@
 //  AboutView.swift
 //  Iron
 //
-//  Created Based on Iron by Karim Abou Zeid on 04.03.20.
+//  Created by Karim Abou Zeid on 04.03.20.
 //  Copyright © 2020 Karim Abou Zeid Software. All rights reserved.
 //
 
