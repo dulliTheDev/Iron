@@ -17,10 +17,12 @@ import os.log
 class AppDelegate: UIResponder, UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         // TODO: remove in future when every user should've been migrated
-        ExerciseStore.migrateCustomExercisesToAppGroupIfNecessary()
-        WorkoutDataStorage.migrateToAppGroupIfNecessary()
-        SettingsStore.migrateToAppGroupIfNecessary()
-        ExerciseStore.migrateHiddenExercisesToAppGroupIfNecessary()
+        if FileManager.appGroupIdentifier != nil {
+            ExerciseStore.migrateCustomExercisesToAppGroupIfNecessary()
+            WorkoutDataStorage.migrateToAppGroupIfNecessary()
+            SettingsStore.migrateToAppGroupIfNecessary()
+            ExerciseStore.migrateHiddenExercisesToAppGroupIfNecessary()
+        }
         
         if WatchSettingsView.isSupported { WatchConnectionManager.shared.activateSession() }
         Shortcuts.setShortcutSuggestions()

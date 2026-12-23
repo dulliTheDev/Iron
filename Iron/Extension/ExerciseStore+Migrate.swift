@@ -35,9 +35,7 @@ extension ExerciseStore {
         let didMigrateHiddenExercisesToAppGroup = "didMigrateHiddenExercisesToAppGroup"
         guard !UserDefaults.standard.bool(forKey: didMigrateHiddenExercisesToAppGroup) else { return }
         os_log("Migrating hidden exercises to app group", log: .migration, type: .default)
-        guard let groupUserDefaults = UserDefaults(suiteName: FileManager.appGroupIdentifier) else {
-            fatalError("Could not create user defaults for group suite \(FileManager.appGroupIdentifier)")
-        }
+        guard let groupUserDefaults = UserDefaults.sharedPreferences else { return }
         
         if let uuids = hiddenExerciseUUIDs() {
             groupUserDefaults.set(uuids, forKey: hiddenExerciseUuidsKey)

@@ -49,6 +49,12 @@ struct BackupAndExportView: View {
     
     var body: some View {
         Form {
+            if FileManager.appGroupIdentifier == nil {
+                Section(header: Text("On this iPhone")) {
+                    Text("This installation saves workouts locally. The Last Workout widget and Siri records need shared storage. Export a backup before reinstalling.")
+                        .font(.footnote).foregroundColor(.secondary)
+                }
+            }
             if #available(iOS 14, *) {
                 NavigationLink("Import CSV", destination: CSVImportView())
             }

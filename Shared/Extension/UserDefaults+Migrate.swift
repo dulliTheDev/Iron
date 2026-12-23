@@ -18,9 +18,7 @@ extension UserDefaults {
 
 extension UserDefaults {
     func migrateToAppGroupIfNecessary() {
-        guard let groupUserDefaults = UserDefaults(suiteName: FileManager.appGroupIdentifier) else {
-            fatalError("could not create user defaults for group suite \(FileManager.appGroupIdentifier)")
-        }
+        guard let groupUserDefaults = UserDefaults.sharedPreferences else { return }
         
         let didMigrateToAppGroups = "didMigrateToAppGroups"
         if !bool(forKey: didMigrateToAppGroups) {

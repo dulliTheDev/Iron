@@ -1,0 +1,24 @@
+
+let fm = FileManager.default
+let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+defer { try? fm.removeItem(at: root) }
+let localURL = root.appendingPathComponent("local")
+let hostID = "com.kabouzeid.Iron.ABC1234567"
+let originalGroup = "group.com.kabouzeid.Iron"
+let sideGroup = "group." + hostID
+
+let local = fm.ironStorage(hostID: hostID, local: localURL) { _ in nil }
+precondition(local.groupID == nil && local.directory == localURL)
+let dataURL = local.directory.appendingPathComponent("WorkoutData.sqlite")
+try Data([42]).write(to: dataURL)
+let again = fm.ironStorage(hostID: hostID, local: localURL) { _ in nil }
+let retained = try Data(contentsOf: again.directory.appendingPathComponent("WorkoutData.sqlite"))
+precondition(retained == Data([42]))
+
+let side = fm.ironStorage(hostID: hostID, local: localURL) { $0 == sideGroup ? root : nil }
+precondition(side.groupID == sideGroup && fm.fileExists(atPath: side.directory.path))
+let original = fm.ironStorage(hostID: hostID, local: localURL) { _ in root }
+precondition(original.groupID == originalGroup)
+let unavailable = fm.ironStorage(hostID: nil, local: localURL) { _ in dataURL }
+precondition(unavailable.groupID == nil && unavailable.directory == localURL)
+print("Local, SideStore, original and unavailable group checks passed")

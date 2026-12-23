@@ -12,7 +12,7 @@ import WorkoutDataKit
 
 class ViewPersonalRecordsIntentHandler: NSObject, ViewPersonalRecordsIntentHandling {
     func handle(intent: ViewPersonalRecordsIntent, completion: @escaping (ViewPersonalRecordsIntentResponse) -> Void) {
-        guard let intentExercise = intent.exercise,
+        guard FileManager.appGroupIdentifier != nil, let intentExercise = intent.exercise,
             let exercise = ExerciseStore.shared.find(intentExercise: intentExercise) else {
                 completion(.init(code: .failure, userActivity: nil))
                 return

@@ -13,7 +13,7 @@ import WorkoutDataKit
 
 class ViewOneRepMaxIntentHandler: NSObject, ViewOneRepMaxIntentHandling {
     func handle(intent: ViewOneRepMaxIntent, completion: @escaping (ViewOneRepMaxIntentResponse) -> Void) {
-        guard let intentExercise = intent.exercise,
+        guard FileManager.appGroupIdentifier != nil, let intentExercise = intent.exercise,
             let exercise = ExerciseStore.shared.find(intentExercise: intentExercise) else {
                 completion(.init(code: .failure, userActivity: nil))
                 return

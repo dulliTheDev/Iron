@@ -248,6 +248,7 @@ struct CurrentWorkoutView: View {
                                 Label("Title & notes", systemImage: "square.and.pencil")
                             }
                             WorkoutMuscles(workout: workout, compact: true)
+                            if #available(iOS 16.2, *) { LiveWorkoutNotice() }
                         } else {
                             notes
                         }

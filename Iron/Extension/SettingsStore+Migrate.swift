@@ -14,9 +14,7 @@ extension SettingsStore {
         let didMigrateSettingsToAppGroup = "didMigrateSettingsToAppGroup"
         guard !UserDefaults.standard.bool(forKey: didMigrateSettingsToAppGroup) else { return }
         os_log("Migrating settings to app group", log: .migration, type: .default)
-        guard let groupUserDefaults = UserDefaults(suiteName: FileManager.appGroupIdentifier) else {
-            fatalError("Could not create user defaults for group suite \(FileManager.appGroupIdentifier)")
-        }
+        guard let groupUserDefaults = UserDefaults.sharedPreferences else { return }
         
         let keys = UserDefaults.SettingsKeys.allCases.map { $0.rawValue }
         for key in keys {

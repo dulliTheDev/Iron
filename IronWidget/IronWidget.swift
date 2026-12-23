@@ -12,12 +12,17 @@ import WorkoutDataKit
 import CoreData
 
 struct Provider: TimelineProvider {
+    private var lastWorkoutInfo: WorkoutInfo? {
+        guard FileManager.appGroupIdentifier != nil else { return nil }
+        return WorkoutDataStorage.shared.lastWorkoutInfo
+    }
+
     func placeholder(in context: Context) -> Entry {
-        Entry(date: Date(), workoutInfo: WorkoutDataStorage.shared.lastWorkoutInfo)
+        Entry(date: Date(), workoutInfo: lastWorkoutInfo)
     }
 
     func getSnapshot(in context: Context, completion: @escaping (Entry) -> ()) {
-        completion(Entry(date: Date(), workoutInfo: WorkoutDataStorage.shared.lastWorkoutInfo))
+        completion(Entry(date: Date(), workoutInfo: lastWorkoutInfo))
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) -> ()) {
@@ -25,7 +30,7 @@ struct Provider: TimelineProvider {
         let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: date)!
         let startOfTomorrow = Calendar.current.startOfDay(for: tomorrow)
         
-        completion(Timeline(entries: [Entry(date: date, workoutInfo: WorkoutDataStorage.shared.lastWorkoutInfo)], policy: .after(startOfTomorrow)))
+        completion(Timeline(entries: [Entry(date: date, workoutInfo: lastWorkoutInfo)], policy: .after(startOfTomorrow)))
     }
 }
 
@@ -42,7 +47,7 @@ private extension WorkoutDataStorage {
             guard let start = workouts.first?.start, let end = workouts.first?.end else { return nil }
             return WorkoutInfo(start: start, end: end)
         } catch {
-            fatalError("Could not execute fetch request for last workout date.")
+            return nil
         }
     }
 }

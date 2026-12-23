@@ -24,6 +24,10 @@ extension Workout {
         isCurrentWorkout = true
         try context.save() // this also checks that there is only one currentWorkout
         
+        if #available(iOS 16.2, *) {
+            DispatchQueue.main.async { LiveWorkout.refresh() }
+        }
+
         if WatchSettingsView.isSupported && SettingsStore.shared.watchCompanion {
             WatchConnectionManager.shared.prepareAndStartWatchWorkout(workout: self, startWatchCompanionErrorHandler: startWatchCompanionErrorHandler)
         }
