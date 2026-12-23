@@ -55,7 +55,7 @@ struct SettingsView : View {
                 UIApplication.shared.open(writeReviewURL)
             }) {
                 HStack {
-                    Text("Rate Iron")
+                    Text("Rate the original Iron app")
                     Spacer()
                     Image(systemName: "star")
                 }

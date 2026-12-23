@@ -2,7 +2,7 @@
 //  AboutView.swift
 //  Iron
 //
-//  Created by Karim Abou Zeid on 04.03.20.
+//  Created Based on Iron by Karim Abou Zeid on 04.03.20.
 //  Copyright © 2020 Karim Abou Zeid Software. All rights reserved.
 //
 
@@ -18,10 +18,10 @@ struct AboutView: View {
                     .frame(height: 80)
                 
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Iron \(versionString)")
+                    Text("Steel \(versionString)")
                         .font(.headline)
                     
-                    Text("by Karim Abou Zeid")
+                    Text("Based on Iron by Karim Abou Zeid")
                         .font(.subheadline)
                 }
                 .padding()
@@ -30,7 +30,7 @@ struct AboutView: View {
             
             Section {
                 Button(action: {
-                    UIApplication.shared.open(URL(string: "https://github.com/kabouzeid/Iron")!)
+                    UIApplication.shared.open(URL(string: "https://github.com/dulliTheDev/Iron")!)
                 }) {
                     if #available(iOS 14.0, *) {
                         Label("Source Code", image: "github.fill")

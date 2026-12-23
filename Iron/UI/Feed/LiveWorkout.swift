@@ -35,7 +35,7 @@ final class LiveWorkout: ObservableObject {
             return
         }
         guard ActivityAuthorizationInfo().areActivitiesEnabled else {
-            shared.issue = "Check Live Activities in iOS Settings and keep the Iron widget when signing."
+            shared.issue = "Check Live Activities in iOS Settings and keep the Steel widget when signing."
             return
         }
         let exercises = workout.workoutExercises?.array as? [WorkoutExercise] ?? []

@@ -34,7 +34,7 @@ enum TrainingCSV {
 
     static func load(_ text: String, into view: NSManagedObjectContext, known: Set<UUID>) throws -> Int {
         let lines = text.split(whereSeparator: { $0.isNewline })
-        guard lines.first.map(String.init) == header, lines.count > 1 else { throw "Expected an Iron CSV with set rows." }
+        guard lines.first.map(String.init) == header, lines.count > 1 else { throw "Expected a Steel or Iron CSV with set rows." }
         guard let coordinator = view.persistentStoreCoordinator else { throw "Storage unavailable." }
         // Keep invalid imports and unrelated unsaved edits out of each other's transactions.
         let context = NSManagedObjectContext(concurrencyType: .mainQueueConcurrencyType)
@@ -100,8 +100,8 @@ struct CSVImportView: View {
 
     var body: some View {
         Form {
-            Section(footer: Text("Adds completed sets from Iron CSV files. Existing workout IDs are skipped. Exercises must already exist. For notes, plans and custom exercises use a backup.")) {
-                Button("Choose Iron CSV") { picking = true }
+            Section(footer: Text("Adds completed sets from Steel or Iron CSV files. Existing workout IDs are skipped. Exercises must already exist. For notes, plans and custom exercises use a backup.")) {
+                Button("Choose CSV") { picking = true }
             }
             if !status.isEmpty { Text(status) }
         }

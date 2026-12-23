@@ -175,7 +175,7 @@ struct WorkoutActivityWidget: Widget {
         ActivityConfiguration(for: IronActivity.self) { context in
             VStack(spacing: 10) {
                 HStack {
-                    Label("Iron", systemImage: "dumbbell.fill").font(.headline)
+                    Label("Steel", systemImage: "dumbbell.fill").font(.headline)
                     Spacer()
                     Text(context.state.start, style: .timer)
                         .font(.title2.monospacedDigit().bold()).multilineTextAlignment(.trailing)
@@ -199,7 +199,7 @@ struct WorkoutActivityWidget: Widget {
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    Label("Iron", systemImage: "dumbbell.fill")
+                    Label("Steel", systemImage: "dumbbell.fill")
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     Text(context.state.start, style: .timer).monospacedDigit()
