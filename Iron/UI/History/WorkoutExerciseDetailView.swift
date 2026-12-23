@@ -85,6 +85,10 @@ struct WorkoutExerciseDetailView : View {
     
     private var coach: TrainingCoach { TrainingCoach(history: workoutExerciseHistory) }
 
+    private var firstWorkingSet: WorkoutSet? {
+        workoutExercise.workingSets.first { $0.tagValue != .dropSet }
+    }
+
     private var defaultStep: Double {
         workoutExercise.exercise(in: exerciseStore.exercises)?.type == .barbell ? settingsStore.weightUnit.barbellIncrement : 1
     }
@@ -103,24 +107,6 @@ struct WorkoutExerciseDetailView : View {
     }
 
     private func initRepsAndWeight(for set: WorkoutSet) {
-        let unit = settingsStore.weightUnit
-        let key = "step." + (workoutExercise.exerciseUuid?.uuidString ?? "") + unit.rawValue
-        let step = UserDefaults.standard.object(forKey: key) as? Double ?? defaultStep
-        let earlier = workoutExercise.workingSets.prefix { $0 != set }
-        if #available(iOS 14, *), isCurrentWorkout,
-           UserDefaults.standard.object(forKey: "automaticProgression") as? Bool != false,
-           earlier.allSatisfy({ $0.isCompleted }),
-           let target = coach.next(for: set, step: WeightUnit.convert(weight: step, from: unit, to: .metric)) {
-            // Keep a manual correction for subsequent straight sets.
-            if let prior = earlier.last, prior.weightValue != target.0, prior.tagValue == nil {
-                set.weightValue = prior.weightValue
-                set.repetitionsValue = prior.repetitionsValue
-                return
-            }
-            set.weightValue = target.0
-            set.repetitionsValue = target.1
-            return
-        }
         let index = workoutExercise.workoutSets!.index(of: set)
         let previousSet: WorkoutSet?
         if set.tagValue == .warmUp {
@@ -131,8 +117,10 @@ struct WorkoutExerciseDetailView : View {
             if set.repetitions == nil, let target = set.minTargetRepetitionsValue ?? set.maxTargetRepetitionsValue {
                 set.repetitionsValue = target
             }
+        } else if set == firstWorkingSet {
+            previousSet = coach.lastFirstSet
         } else if workoutSets(for: workoutExercise).prefix(index).contains(where: { $0.tagValue == .warmUp }) {
-            previousSet = workoutSets(for: workoutExercise).prefix(index).last { $0.tagValue != .warmUp } ?? coach.sessions.first?.first
+            previousSet = workoutSets(for: workoutExercise).prefix(index).last { $0.tagValue != .warmUp } ?? coach.lastFirstSet
         } else if index > 0 { // not the first set
             if let set = previousSetFromEqualExercise(for: set, at: index) {
                 previousSet = set
@@ -140,7 +128,7 @@ struct WorkoutExerciseDetailView : View {
                 previousSet = workoutExercise.workoutSets![index - 1] as? WorkoutSet
             }
         } else { // first set
-            previousSet = coach.sessions.first?.first
+            previousSet = coach.lastFirstSet
         }
         if let previousSet = previousSet {
             if set.repetitions == nil { set.repetitionsValue = previousSet.repetitionsValue }
@@ -306,6 +294,11 @@ struct WorkoutExerciseDetailView : View {
     private var workoutSetEditor: some View {
         VStack(spacing: 0) {
             Divider()
+            if #available(iOS 14, *), isCurrentWorkout,
+               let id = workoutExercise.exerciseUuid, let selected = selectedWorkoutSet,
+               selected == firstWorkingSet {
+                ProgressionHint(set: selected, coach: coach, id: id, unit: settingsStore.weightUnit, fallback: defaultStep)
+            }
             WorkoutSetEditor(workoutSet: self.selectedWorkoutSet!, onDone: {
                 guard let set = self.selectedWorkoutSet else { return }
                 
@@ -344,7 +337,7 @@ struct WorkoutExerciseDetailView : View {
                 if isCurrentWorkout {
                     Section {
                         if coach.plateau {
-                            Text("Possible plateau · No estimated 1RM improvement over three sessions (1–12 reps). Check recovery before increasing load.")
+                            Text("Possible plateau · Neither first-set strength nor total working volume improved across three sessions with the same set count.")
                                 .font(.footnote).foregroundColor(.orange)
                         }
                         if #available(iOS 14, *), let id = workoutExercise.exerciseUuid {

@@ -11,13 +11,21 @@ extension WorkoutExercise {
 struct TrainingCoach {
     let sessions: [[WorkoutSet]]
 
-    init(sessions: [[WorkoutSet]]) { self.sessions = sessions }
+    init(sessions: [[WorkoutSet]]) {
+        self.sessions = Array(sessions.map(Self.eligible).filter { !$0.isEmpty }.prefix(3))
+    }
+
+    private static func eligible(_ sets: [WorkoutSet]) -> [WorkoutSet] {
+        sets.filter {
+            $0.isCompleted && $0.repetitionsValue > 0 && $0.tagValue != .warmUp && $0.tagValue != .dropSet
+        }
+    }
 
     init(history: FetchedResults<WorkoutExercise>) {
         var seen = Set<NSManagedObjectID>()
         var recent = [[WorkoutSet]]()
         for entry in history {
-            let sets = entry.workingSets.filter { $0.isCompleted && $0.repetitionsValue > 0 }
+            let sets = Self.eligible(entry.workoutSets?.array as? [WorkoutSet] ?? [])
             guard !sets.isEmpty, let id = entry.workout?.objectID, seen.insert(id).inserted else { continue }
             recent.append(sets)
             if recent.count == 3 { break }
@@ -25,54 +33,146 @@ struct TrainingCoach {
         sessions = recent
     }
 
+    var lastFirstSet: WorkoutSet? { sessions.first?.first }
+
     var plateau: Bool {
-        let scores = sessions.compactMap { sets in
-            sets.compactMap { $0.estimatedOneRepMax(maxReps: 12) }.max()
+        guard sessions.count == 3, let baseline = sessions.last,
+              let strength = baseline.first?.estimatedOneRepMax(maxReps: 12), strength > 0
+        else { return false }
+
+        func volume(_ sets: [WorkoutSet]) -> Double {
+            sets.reduce(0) { $0 + $1.weightValue * Double($1.repetitionsValue) }
         }
-        return scores.count == 3 && scores[2] > 0 && max(scores[0], scores[1]) <= scores[2]
+        let baselineVolume = volume(baseline)
+        return sessions.prefix(2).allSatisfy { sets in
+            guard sets.count == baseline.count,
+                  let score = sets.first?.estimatedOneRepMax(maxReps: 12), score > 0 else { return false }
+            return score <= strength && volume(sets) <= baselineVolume
+        }
     }
 
-    func next(for set: WorkoutSet, step: Double) -> (Double, Int16)? {
-        guard let last = sessions.first, let first = last.first, first.weightValue > 0,
-              set.tagValue == nil, set.weight == nil, set.repetitions == nil,
-              last.allSatisfy({ $0.weightValue == first.weightValue && $0.tagValue == nil && ($0.rpeValue ?? 0) < 10 })
-        else { return nil }
+    static func targetRange(for set: WorkoutSet) -> ClosedRange<Int> {
+        let minimum = Int(set.minTargetRepetitionsValue ?? 0)
+        let maximum = Int(set.maxTargetRepetitionsValue ?? 0)
+        let lower = minimum > 0 ? minimum : (maximum > 0 ? min(6, maximum) : 6)
+        let upper = maximum > 0 ? maximum : max(10, lower)
+        guard lower <= upper, upper <= Int(WorkoutSet.MAX_REPETITIONS) else { return 6...10 }
+        return lower...upper
+    }
 
-        let upper = set.maxTargetRepetitionsValue ?? set.minTargetRepetitionsValue ?? 10
-        let lower = set.minTargetRepetitionsValue ?? min(8, upper)
-        guard lower > 0, upper >= lower, upper <= WorkoutSet.MAX_REPETITIONS,
-              let reps = last.map({ $0.repetitionsValue }).min() else { return nil }
-        if reps >= upper {
-            guard first.weightValue + step <= WorkoutSet.MAX_WEIGHT else { return nil }
-            return (first.weightValue + step, lower)
+    // Reading the suggestion must never change the selected set or prescribe reps.
+    func suggestedWeight(step: Double, range: ClosedRange<Int>) -> Double? {
+        guard let last = lastFirstSet, last.weightValue > 0, step.isFinite, step > 0 else { return nil }
+        let reps = Int(last.repetitionsValue)
+        let adjustment = reps >= range.upperBound ? step : (reps < range.lowerBound ? -step : 0)
+        let weight = last.weightValue + adjustment
+        guard weight > 0, weight <= WorkoutSet.MAX_WEIGHT else { return nil }
+        return weight
+    }
+}
+
+@available(iOS 14, *)
+private struct ProgressionPreferences: DynamicProperty {
+    @AppStorage("automaticProgression") var enabled = true
+    @AppStorage var increment: Double
+    @AppStorage var custom: Bool
+    @AppStorage var lower: Int
+    @AppStorage var upper: Int
+
+    init(id: UUID, unit: WeightUnit, fallback: Double) {
+        let key = "progression." + id.uuidString
+        _increment = AppStorage(wrappedValue: fallback, "step." + id.uuidString + unit.rawValue)
+        _custom = AppStorage(wrappedValue: false, key + ".custom")
+        _lower = AppStorage(wrappedValue: 6, key + ".min")
+        _upper = AppStorage(wrappedValue: 10, key + ".max")
+    }
+}
+
+@available(iOS 14, *)
+struct ProgressionHint: View {
+    @ObservedObject var set: WorkoutSet
+    private var preferences: ProgressionPreferences
+    let coach: TrainingCoach
+    let unit: WeightUnit
+
+    init(set: WorkoutSet, coach: TrainingCoach, id: UUID, unit: WeightUnit, fallback: Double) {
+        self.set = set
+        self.coach = coach
+        self.unit = unit
+        preferences = ProgressionPreferences(id: id, unit: unit, fallback: fallback)
+    }
+
+    private var range: ClosedRange<Int> {
+        if preferences.custom {
+            return preferences.lower...max(preferences.lower, preferences.upper)
         }
-        return (first.weightValue, reps + 1)
+        return TrainingCoach.targetRange(for: set)
+    }
+
+    private var rangeLabel: String {
+        range.lowerBound == range.upperBound ? String(range.lowerBound) : "\(range.lowerBound)–\(range.upperBound)"
+    }
+
+    private func weight(_ value: Double) -> String {
+        WeightUnit.format(weight: value, from: .metric, to: unit)
+    }
+
+    var body: some View {
+        let step = WeightUnit.convert(weight: preferences.increment, from: unit, to: .metric)
+        if preferences.enabled, !set.isCompleted, set.tagValue != .warmUp, set.tagValue != .dropSet,
+           let last = coach.lastFirstSet, let suggested = coach.suggestedWeight(step: step, range: range) {
+            HStack {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Last: \(weight(last.weightValue)) × \(last.repetitionsValue) · Target: \(rangeLabel)")
+                        .font(.caption).foregroundColor(.secondary)
+                    Label("Suggested: \(weight(suggested))", systemImage: suggested == last.weightValue ? "equal" : (suggested > last.weightValue ? "arrow.up.right" : "arrow.down.right"))
+                        .font(.subheadline.weight(.semibold))
+                }
+                Spacer()
+                if abs(set.weightValue - suggested) > 0.00001 {
+                    Button("Apply") {
+                        set.weightValue = suggested
+                        set.managedObjectContext?.saveOrCrash()
+                    }
+                    .frame(minHeight: 44)
+                }
+            }
+            .padding(.horizontal).padding(.vertical, 5)
+        }
     }
 }
 
 @available(iOS 14, *)
 struct EquipmentSettings: View {
-    @AppStorage("automaticProgression") var automatic = true
+    private var preferences: ProgressionPreferences
     @AppStorage private var note: String
-    @AppStorage private var increment: Double
     let unit: WeightUnit
 
     init(id: UUID, unit: WeightUnit, fallback: Double) {
         self.unit = unit
         _note = AppStorage(wrappedValue: "", "setup." + id.uuidString)
-        _increment = AppStorage(wrappedValue: fallback, "step." + id.uuidString + unit.rawValue)
+        preferences = ProgressionPreferences(id: id, unit: unit, fallback: fallback)
     }
 
     var body: some View {
         Form {
             Section(header: Text("Equipment for this exercise")) {
                 TextField("Machine, seat, pins or grip", text: $note)
-                Stepper(value: $increment, in: 0.25...50, step: 0.25) {
-                    Text("Increment: \(WeightUnit.format(weight: increment, from: unit, to: unit))")
+                Stepper(value: preferences.$increment, in: 0.25...50, step: 0.25) {
+                    Text("Increment: \(WeightUnit.format(weight: preferences.increment, from: unit, to: unit))")
                 }
             }
-            Section(footer: Text("For straight sets, add one rep to the lowest count. Once all sets reach 10 reps or the plan target, increase the load and restart at 8 or the plan minimum. Review before lifting.")) {
-                Toggle("Auto progression · all exercises", isOn: $automatic)
+            Section(footer: Text("Based on your first working set, including failure. Apply changes only the weight. Your previous reps stay in the editor.")) {
+                Toggle("Weight suggestions · all exercises", isOn: preferences.$enabled)
+            }
+            if preferences.enabled {
+                Section(header: Text("This exercise"), footer: Text("Use the routine target or 6–10 reps by default. A custom range overrides the routine. At the upper limit, try one increment more. Below the minimum, consider one less.")) {
+                    Toggle("Custom rep range", isOn: preferences.$custom)
+                    if preferences.custom {
+                        Stepper("Minimum: \(preferences.lower)", value: preferences.$lower, in: 1...preferences.upper)
+                        Stepper("Maximum: \(preferences.upper)", value: preferences.$upper, in: preferences.lower...Int(WorkoutSet.MAX_REPETITIONS))
+                    }
+                }
             }
         }
         .navigationTitle("Equipment")

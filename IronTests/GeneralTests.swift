@@ -96,25 +96,66 @@ class GeneralTests: XCTestCase {
 }
 
 extension GeneralTests {
-    func testProgressionAndPlateau() {
+    func testFirstWorkingSetSuggestions() {
         let container = setUpInMemoryNSPersistentContainer()
         let context = container.viewContext
-        let last = WorkoutSet.create(context: context)
-        last.weightValue = 50
-        last.repetitionsValue = 10
+        let warm = WorkoutSet.create(context: context)
+        warm.isCompleted = true
+        warm.tagValue = .warmUp
+        warm.weightValue = 40
+        warm.repetitionsValue = 15
+        let first = WorkoutSet.create(context: context)
+        first.isCompleted = true
+        first.weightValue = 80
+        first.repetitionsValue = 10
+        first.tagValue = .failure
+        first.rpeValue = 10
+        let later = WorkoutSet.create(context: context)
+        later.isCompleted = true
+        later.weightValue = 80
+        later.repetitionsValue = 5
+        let coach = TrainingCoach(sessions: [[warm], [warm, first, later]])
+        XCTAssertEqual(coach.lastFirstSet, first)
+        XCTAssertEqual(coach.suggestedWeight(step: 2.5, range: 6...10), 82.5)
+        XCTAssertEqual(coach.suggestedWeight(step: 2.5, range: 8...12), 80)
+        XCTAssertEqual(first.repetitionsValue, 10)
+        XCTAssertEqual(first.weightValue, 80)
+        first.repetitionsValue = 6
+        XCTAssertEqual(coach.suggestedWeight(step: 2.5, range: 6...10), 80)
+        first.repetitionsValue = 5
+        XCTAssertEqual(coach.suggestedWeight(step: 2.5, range: 6...10), 77.5)
+        XCTAssertNil(coach.suggestedWeight(step: 80, range: 6...10))
+        later.tagValue = .dropSet
+        first.isCompleted = false
+        XCTAssertNil(TrainingCoach(sessions: [[warm, first, later]]).lastFirstSet)
+    }
+
+    func testProgressionTargetsAndPlateau() {
+        let container = setUpInMemoryNSPersistentContainer()
+        let context = container.viewContext
         let target = WorkoutSet.create(context: context)
-        let coach = TrainingCoach(sessions: [[last], [last], [last]])
-        XCTAssertTrue(coach.plateau)
-        XCTAssertFalse(TrainingCoach(sessions: [[last]]).plateau)
-        XCTAssertEqual(coach.next(for: target, step: 2.5)?.0, 52.5)
-        XCTAssertEqual(coach.next(for: target, step: 2.5)?.1, 8)
-        last.repetitionsValue = 8
-        XCTAssertEqual(coach.next(for: target, step: 2.5)?.1, 9)
-        last.tagValue = .failure
-        XCTAssertNil(coach.next(for: target, step: 2.5))
-        last.tagValue = nil
-        target.weightValue = 40
-        XCTAssertNil(coach.next(for: target, step: 2.5))
+        XCTAssertEqual(TrainingCoach.targetRange(for: target), 6...10)
+        target.minTargetRepetitionsValue = 8
+        target.maxTargetRepetitionsValue = 12
+        XCTAssertEqual(TrainingCoach.targetRange(for: target), 8...12)
+        func session(_ reps: [Int16]) -> [WorkoutSet] {
+            reps.map { count in
+                let set = WorkoutSet.create(context: context)
+                set.weightValue = 80
+                set.repetitionsValue = count
+                set.isCompleted = true
+                return set
+            }
+        }
+        let baseline = session([10, 7, 5])
+        func plateau(_ recent: [Int16]) -> Bool {
+            TrainingCoach(sessions: [session(recent), baseline, baseline]).plateau
+        }
+        XCTAssertFalse(TrainingCoach(sessions: [baseline]).plateau)
+        XCTAssertTrue(plateau([10, 7, 5]))
+        XCTAssertFalse(plateau([10, 8, 5]))
+        XCTAssertFalse(plateau([11, 6, 5]))
+        XCTAssertFalse(plateau([10, 7]))
     }
 
     func testRestStopwatch() throws {
