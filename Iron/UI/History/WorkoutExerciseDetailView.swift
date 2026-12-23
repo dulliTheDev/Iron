@@ -124,7 +124,13 @@ struct WorkoutExerciseDetailView : View {
         let index = workoutExercise.workoutSets!.index(of: set)
         let previousSet: WorkoutSet?
         if set.tagValue == .warmUp {
-            previousSet = workoutExerciseHistory.first.flatMap { workoutSets(for: $0).first { $0.tagValue == .warmUp } }
+            let position = workoutSets(for: workoutExercise).prefix(index).filter { $0.tagValue == .warmUp }.count
+            previousSet = workoutExerciseHistory.first.flatMap {
+                workoutSets(for: $0).filter { $0.tagValue == .warmUp }.dropFirst(position).first
+            }
+            if set.repetitions == nil, let target = set.minTargetRepetitionsValue ?? set.maxTargetRepetitionsValue {
+                set.repetitionsValue = target
+            }
         } else if workoutSets(for: workoutExercise).prefix(index).contains(where: { $0.tagValue == .warmUp }) {
             previousSet = workoutSets(for: workoutExercise).prefix(index).last { $0.tagValue != .warmUp } ?? coach.sessions.first?.first
         } else if index > 0 { // not the first set
@@ -321,8 +327,7 @@ struct WorkoutExerciseDetailView : View {
                     feedbackGenerator.notificationOccurred(.success)
                     AudioServicesPlaySystemSound(1103) // Tink sound
                     
-                    self.restTimerStore.restTimerDuration = self.restTimerDuration
-                    self.restTimerStore.restTimerStart = Date() // start the rest timer
+                    self.restTimerStore.start(duration: self.restTimerDuration)
                 }
                 self.select(set: self.firstUncompletedSet)
                 

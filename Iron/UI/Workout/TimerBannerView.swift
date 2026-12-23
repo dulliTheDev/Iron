@@ -79,8 +79,11 @@ struct TimerBannerView: View {
             }) {
                 let remainingTime = restTimerStore.restTimerRemainingTime
                 HStack {
-                    Image(systemName: "timer")
-                    if let remainingTime = remainingTime {
+                    Image(systemName: restTimerStore.countUp ? "stopwatch" : "timer")
+                    if let start = restTimerStore.stopwatchStart {
+                        Text(restTimerDurationFormatter.string(from: max(0, -start.timeIntervalSinceNow).rounded(.down)) ?? "")
+                            .font(Font.body.monospacedDigit())
+                    } else if let remainingTime = remainingTime {
                         Text(restTimerDurationFormatter.string(from: abs(remainingTime.rounded(.up))) ?? "")
                             .font(Font.body.monospacedDigit())
                     }
@@ -109,8 +112,7 @@ struct TimerBannerView: View {
 struct TimerBannerView_Previews: PreviewProvider {
     static var previews: some View {
         if RestTimerStore.shared.restTimerRemainingTime == nil {
-            RestTimerStore.shared.restTimerStart = Date()
-            RestTimerStore.shared.restTimerDuration = 10
+            RestTimerStore.shared.start(duration: 10)
         }
         return TimerBannerView(workout: MockWorkoutData.metricRandom.currentWorkout)
             .mockEnvironment(weightUnit: .metric)

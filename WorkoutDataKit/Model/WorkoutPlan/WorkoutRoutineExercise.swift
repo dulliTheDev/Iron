@@ -19,15 +19,33 @@ public class WorkoutRoutineExercise: NSManagedObject, Codable {
         return workoutRoutineExercise
     }
     
+    @discardableResult
+    public func insertWarmUp(context: NSManagedObjectContext) -> WorkoutRoutineSet {
+        let sets = workoutRoutineSets?.array as? [WorkoutRoutineSet] ?? []
+        let index = sets.prefix { $0.tagValue == .warmUp }.count
+        let warm = WorkoutRoutineSet.create(context: context)
+        warm.tagValue = .warmUp
+        warm.minRepetitionsValue = index == 0 ? 8 : 4
+        warm.maxRepetitionsValue = warm.minRepetitionsValue
+        insertIntoWorkoutRoutineSets(warm, at: index)
+        return warm
+    }
+
     public var subtitle: String? {
         guard let workoutRoutineSets = workoutRoutineSets?.compactMap({ $0 as? WorkoutRoutineSet }) else { return nil }
         
-        if let firstSet = workoutRoutineSets.first {
+        let warmCount = workoutRoutineSets.filter { $0.tagValue == .warmUp }.count
+        let warmLabel = warmCount == 1 ? "1 warm-up" : "\(warmCount) warm-ups"
+        let prefix = warmCount == 0 ? "" : warmLabel + " · "
+        let work = workoutRoutineSets.filter { $0.tagValue != .warmUp }
+        if work.isEmpty && warmCount > 0 { return warmLabel }
+        let count = work.count == 1 ? "1 set" : "\(work.count) sets"
+        if let firstSet = work.first {
             let minRepetitions = firstSet.minRepetitionsValue
             let maxRepetitions = firstSet.maxRepetitionsValue
             
             var sameReps = true
-            for set in workoutRoutineSets {
+            for set in work {
                 if minRepetitions != set.minRepetitionsValue || maxRepetitions != set.maxRepetitionsValue {
                     sameReps = false
                     break
@@ -48,12 +66,12 @@ public class WorkoutRoutineExercise: NSManagedObject, Codable {
                     }
                 }
                 if let reps = reps() {
-                    return "\(workoutRoutineSets.count) sets of \(reps) reps"
+                    return prefix + count + " of \(reps) reps"
                 }
             }
         }
         
-        return "\(workoutRoutineSets.count) sets"
+        return prefix + count
     }
     
     public func exercise(in exercises: [Exercise]) -> Exercise? {

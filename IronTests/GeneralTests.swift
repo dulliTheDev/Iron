@@ -117,6 +117,51 @@ extension GeneralTests {
         XCTAssertNil(coach.next(for: target, step: 2.5))
     }
 
+    func testRestStopwatch() throws {
+        let suite = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let timer = RestTimerStore(userDefaults: defaults)
+        let start = Date().addingTimeInterval(-15)
+        timer.start(duration: 90, now: start)
+        XCTAssertEqual(timer.restTimerEnd, start.addingTimeInterval(90))
+        timer.countUp = true
+        XCTAssertEqual(timer.stopwatchStart, start)
+        XCTAssertNil(timer.restTimerRemainingTime)
+        XCTAssertNil(timer.restTimerDuration)
+        let restored = RestTimerStore(userDefaults: defaults)
+        XCTAssertEqual(restored.stopwatchStart, start)
+        restored.start(duration: 60, now: start.addingTimeInterval(10))
+        XCTAssertEqual(restored.stopwatchStart, start.addingTimeInterval(10))
+        XCTAssertNil(restored.restTimerEnd)
+        restored.cancel()
+        XCTAssertNil(restored.stopwatchStart)
+        XCTAssertTrue(restored.countUp)
+        restored.countUp = false
+        XCTAssertNil(restored.restTimerStart)
+    }
+
+    func testPlannedWarmUps() throws {
+        let container = setUpInMemoryNSPersistentContainer()
+        let context = container.viewContext
+        let routine = WorkoutRoutine.create(context: context)
+        let entry = WorkoutRoutineExercise.create(context: context)
+        entry.workoutRoutine = routine
+        entry.exerciseUuid = UUID()
+        let work = WorkoutRoutineSet.create(context: context)
+        work.workoutRoutineExercise = entry
+        entry.insertWarmUp(context: context)
+        entry.insertWarmUp(context: context)
+        let workout = routine.createWorkout(context: context)
+        let exercise = try XCTUnwrap(workout.workoutExercises?.firstObject as? WorkoutExercise)
+        let sets = try XCTUnwrap(exercise.workoutSets?.array as? [WorkoutSet])
+        XCTAssertEqual(sets.map { $0.tagValue }, [.warmUp, .warmUp, nil])
+        XCTAssertEqual(sets.map { $0.minTargetRepetitionsValue }, [8, 4, nil])
+        XCTAssertTrue(sets.allSatisfy { !$0.isCompleted })
+        XCTAssertEqual(exercise.workingSets.count, 1)
+        XCTAssertEqual(entry.subtitle, "2 warm-ups · 1 set")
+    }
+
     func testCSVTransactionAndWarmups() throws {
         let container = setUpInMemoryNSPersistentContainer()
         let context = container.viewContext

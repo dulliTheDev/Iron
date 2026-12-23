@@ -81,8 +81,7 @@ struct RestTimerView: View {
             }
 
             CircleButton(color: Color.red.opacity(0.9), action: {
-                self.restTimerStore.restTimerStart = nil
-                self.restTimerStore.restTimerDuration = nil
+                self.restTimerStore.cancel()
             }) {
                 Text("Cancel").fontWeight(.semibold).foregroundColor(.white)
             }
@@ -99,8 +98,7 @@ struct RestTimerView: View {
     }
     
     private func startTimer(duration: TimeInterval) {
-        restTimerStore.restTimerStart = Date()
-        restTimerStore.restTimerDuration = duration
+        restTimerStore.start(duration: duration)
         
         restTimerStore.recentRestTimes.removeAll { $0 == duration }
         restTimerStore.recentRestTimes.insert(duration, at: 0)
@@ -176,9 +174,41 @@ struct RestTimerView: View {
         }
     }
     
+    private var stopwatch: some View {
+        VStack(spacing: 20) {
+            Image(systemName: "stopwatch").font(.largeTitle).foregroundColor(.accentColor)
+            Text(restTimerDurationFormatter.string(from: max(0, -(restTimerStore.stopwatchStart?.timeIntervalSinceNow ?? 0)).rounded(.down)) ?? "00:00")
+                .font(Font.system(size: 52, weight: .medium, design: .rounded).monospacedDigit())
+                .lineLimit(1).minimumScaleFactor(0.6)
+            Text("Restarts after each set. No alert.")
+                .font(.subheadline).foregroundColor(.secondary)
+            HStack {
+                CircleButton(action: { self.restTimerStore.start(duration: 0) }) {
+                    Text(restTimerStore.stopwatchStart == nil ? "Start" : "Restart")
+                }
+                if restTimerStore.stopwatchStart != nil {
+                    CircleButton(color: .red, action: { self.restTimerStore.cancel() }) {
+                        Text("Stop").foregroundColor(.white)
+                    }
+                }
+            }
+        }
+        .onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { _ in
+            self.refresher.refresh()
+        }
+    }
+
     var body: some View {
-        Group {
-            if restTimerStore.restTimerRemainingTime != nil {
+        VStack {
+            Picker("Rest timer mode", selection: $restTimerStore.countUp) {
+                Text("Countdown").tag(false)
+                Text("Stopwatch").tag(true)
+            }
+            .pickerStyle(SegmentedPickerStyle())
+            .padding(.horizontal)
+            if restTimerStore.countUp {
+                scrollableTimer(stopwatch)
+            } else if restTimerStore.restTimerRemainingTime != nil {
                 scrollableTimer(runningTimerView).animation(.default)
             } else {
                 stoppedTimerView.animation(.default)
@@ -220,10 +250,6 @@ private struct CircleButton<Label>: View where Label: View {
 #if DEBUG
 struct RestTimerView_Previews: PreviewProvider {
     static var previews: some View {
-//        if restTimerStore.restTimerRemainingTime == nil {
-//            restTimerStore.restTimerStart = Date()
-//            restTimerStore.restTimerDuration = 90
-//        }
         return RestTimerView()
             .environmentObject(RestTimerStore.shared)
 //            .previewDevice(PreviewDevice(rawValue: "iPad Pro (11-inch)"))

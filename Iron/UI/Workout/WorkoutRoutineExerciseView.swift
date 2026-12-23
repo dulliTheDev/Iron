@@ -95,7 +95,7 @@ struct WorkoutRoutineExerciseView: View {
     private var addSetButton: some View {
         Button(action: {
             // get the lastSet before adding a new set
-            let lastSet = self.workoutRoutineExercise.workoutRoutineSets?.lastObject as? WorkoutRoutineSet
+            let lastSet = self.workoutRoutineSets(for: self.workoutRoutineExercise).last { $0.tagValue != .warmUp }
             
             let workoutRoutineSet = WorkoutRoutineSet.create(context: self.managedObjectContext)
             workoutRoutineSet.workoutRoutineExercise = self.workoutRoutineExercise
@@ -155,6 +155,16 @@ struct WorkoutRoutineExerciseView: View {
                     
                     workoutRoutineSets
                     addSetButton
+                    Button(action: {
+                        let warm = self.workoutRoutineExercise.insertWarmUp(context: self.managedObjectContext)
+                        self.managedObjectContext.saveOrCrash()
+                        self.select(set: warm)
+                    }) {
+                        HStack {
+                            Image(systemName: "flame.fill").foregroundColor(.orange)
+                            Text("Add Warm-up")
+                        }
+                    }
                 }
             }
             .listStyleCompat_InsetGroupedListStyle()

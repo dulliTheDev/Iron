@@ -171,49 +171,100 @@ struct IronWidgets: WidgetBundle {
 
 @available(iOSApplicationExtension 16.2, *)
 struct WorkoutActivityWidget: Widget {
-    var body: some WidgetConfiguration {
-        ActivityConfiguration(for: IronActivity.self) { context in
-            VStack(spacing: 10) {
-                HStack {
-                    Label("Steel", systemImage: "dumbbell.fill").font(.headline)
-                    Spacer()
-                    Text(context.state.start, style: .timer)
-                        .font(.title2.monospacedDigit().bold()).multilineTextAlignment(.trailing)
-                }
-                if context.state.total > 0 {
-                    ProgressView(value: Double(context.state.completed), total: Double(context.state.total))
-                        .tint(.orange)
-                }
-                HStack {
-                    Text("\(context.state.completed) of \(context.state.total) sets").font(.subheadline)
-                    Spacer()
-                    if let end = context.state.restEnd, end > Date.now {
-                        Image(systemName: "timer")
-                        Text(timerInterval: min(Date.now, end)...end, countsDown: true)
-                            .monospacedDigit().frame(width: 64)
+    private typealias State = IronActivity.ContentState
+    private let accent = Color(red: 1, green: 0.63, blue: 0.25)
+
+    @ViewBuilder
+    private func rest(_ state: State) -> some View {
+        if let start = state.stopwatchStart {
+            HStack(spacing: 4) {
+                Image(systemName: "stopwatch")
+                Text(start, style: .timer).frame(width: 65, alignment: .leading)
+            }
+            .accessibilityLabel("Rest elapsed")
+        } else if let end = state.restEnd, end > Date.now {
+            HStack(spacing: 4) {
+                Image(systemName: "timer")
+                Text(timerInterval: min(Date.now, end)...end, countsDown: true)
+                    .frame(width: 65, alignment: .leading)
+            }
+            .accessibilityLabel("Rest remaining")
+        }
+    }
+
+    private func progress(_ state: State) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 2) {
+                    if let name = state.nextExercise {
+                        Text(name).font(.headline).lineLimit(1)
+                        Text(state.nextSet ?? "Next set").font(.caption).foregroundStyle(.secondary)
+                    } else {
+                        Text(state.total > 0 ? "All sets complete" : "Ready for your first set")
+                            .font(.headline)
                     }
                 }
+                Spacer(minLength: 0)
+                rest(state).font(.headline.monospacedDigit()).foregroundColor(accent)
             }
-            .padding()
+            if state.total > 0 {
+                HStack(spacing: 10) {
+                    ProgressView(value: Double(min(state.completed, state.total)), total: Double(state.total))
+                        .progressViewStyle(.linear).tint(accent)
+                    Text("\(state.completed)/\(state.total) sets")
+                        .font(.caption.monospacedDigit()).fixedSize()
+                }
+            }
+        }
+        .lineLimit(1)
+    }
+
+    var body: some WidgetConfiguration {
+        ActivityConfiguration(for: IronActivity.self) { context in
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 8) {
+                    Image(systemName: "dumbbell.fill")
+                        .foregroundColor(accent)
+                        .frame(width: 30, height: 30)
+                        .background(accent.opacity(0.16), in: Circle())
+                    Text(context.state.workoutTitle ?? "Steel")
+                        .font(.subheadline.weight(.semibold)).lineLimit(1)
+                    Spacer(minLength: 0)
+                    Text(context.state.start, style: .timer)
+                        .font(.headline.monospacedDigit())
+                        .multilineTextAlignment(.trailing).frame(width: 90)
+                }
+                progress(context.state)
+            }
+            .padding(.horizontal, 16).padding(.vertical, 12)
+            .foregroundColor(.white)
+            .activityBackgroundTint(Color(red: 0.08, green: 0.09, blue: 0.12))
+            .activitySystemActionForegroundColor(.white)
             .widgetURL(DeepLink.url(for: .currentWorkout))
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    Label("Steel", systemImage: "dumbbell.fill")
+                    Label("Steel", systemImage: "dumbbell.fill").foregroundColor(accent)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    Text(context.state.start, style: .timer).monospacedDigit()
+                    Text(context.state.start, style: .timer)
+                        .monospacedDigit().multilineTextAlignment(.trailing)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    Text("\(context.state.completed) of \(context.state.total) sets complete")
+                    progress(context.state).padding(.horizontal, 4)
                 }
             } compactLeading: {
-                Image(systemName: "dumbbell.fill")
+                Image(systemName: "dumbbell.fill").foregroundColor(accent)
             } compactTrailing: {
-                Text("\(context.state.completed)/\(context.state.total)")
+                if let start = context.state.stopwatchStart {
+                    Text(start, style: .timer).monospacedDigit().frame(width: 55).foregroundColor(accent)
+                } else {
+                    Text("\(context.state.completed)/\(context.state.total)").monospacedDigit()
+                }
             } minimal: {
-                Image(systemName: "dumbbell.fill")
+                Image(systemName: "dumbbell.fill").foregroundColor(accent)
             }
+            .keylineTint(accent)
             .widgetURL(DeepLink.url(for: .currentWorkout))
         }
     }

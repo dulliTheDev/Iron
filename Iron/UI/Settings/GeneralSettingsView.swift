@@ -11,6 +11,8 @@ import SwiftUI
 struct GeneralSettingsView: View {
     @EnvironmentObject var settingsStore: SettingsStore
     
+    @ObservedObject private var timer = RestTimerStore.shared
+
     private var weightPickerSection: some View {
         Section {
             Picker("Weight Unit", selection: $settingsStore.weightUnit) {
@@ -69,8 +71,16 @@ struct GeneralSettingsView: View {
     var body: some View {
         Form {
             weightPickerSection
-            restTimerTimesSection
-            restTimerSection
+            Section(header: Text("Rest Timer")) {
+                Picker("Mode", selection: $timer.countUp) {
+                    Text("Countdown").tag(false)
+                    Text("Stopwatch").tag(true)
+                }.pickerStyle(SegmentedPickerStyle())
+            }
+            if !timer.countUp {
+                restTimerTimesSection
+                restTimerSection
+            }
             oneRmSection
         }
         .navigationBarTitle("General", displayMode: .inline)

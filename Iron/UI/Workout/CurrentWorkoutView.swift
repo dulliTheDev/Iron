@@ -319,8 +319,7 @@ struct CurrentWorkoutView: View {
 struct WorkoutView_Previews: PreviewProvider {
     static var previews: some View {
         if RestTimerStore.shared.restTimerRemainingTime == nil {
-            RestTimerStore.shared.restTimerStart = Date()
-            RestTimerStore.shared.restTimerDuration = 10
+            RestTimerStore.shared.start(duration: 10)
         }
         return CurrentWorkoutView(workout: MockWorkoutData.metricRandom.currentWorkout)
             .mockEnvironment(weightUnit: .metric)

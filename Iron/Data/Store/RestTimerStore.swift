@@ -27,9 +27,9 @@ final class RestTimerStore: ObservableObject {
 
     let objectWillChange = ObservableObjectPublisher()
     
-    private var userDefaults: UserDefaults
+    private let userDefaults: UserDefaults
     
-    private init(userDefaults: UserDefaults) {
+    init(userDefaults: UserDefaults) {
         self.userDefaults = userDefaults
     }
     
@@ -37,30 +37,42 @@ final class RestTimerStore: ObservableObject {
         self.init(userDefaults: UserDefaults.standard)
     }
     
-    var restTimerStart: Date? {
-        get {
-            userDefaults.restTimerStart
-        }
+    var countUp: Bool {
+        get { userDefaults.bool(forKey: "restTimerCountUp") }
         set {
-            self.objectWillChange.send()
-            userDefaults.restTimerStart = newValue
-            updateNotification()
-            updateWatch()
+            guard newValue != countUp else { return }
+            // Preserve elapsed time when switching a running countdown to a stopwatch.
+            let start = newValue && restTimerRemainingTime != nil ? restTimerStart : nil
+            setTimer(start: start, duration: nil, mode: newValue)
         }
     }
-    
+
+    var restTimerStart: Date? { userDefaults.restTimerStart }
+    var stopwatchStart: Date? { countUp ? restTimerStart : nil }
+
     var restTimerDuration: TimeInterval? {
-        get {
-            userDefaults.restTimerDuration
-        }
+        get { countUp ? nil : userDefaults.restTimerDuration }
         set {
-            self.objectWillChange.send()
-            userDefaults.restTimerDuration = newValue
+            guard !countUp else { return }
+            setTimer(start: newValue == nil ? nil : restTimerStart, duration: newValue)
+        }
+    }
+
+    func start(duration: TimeInterval, now: Date = Date()) {
+        setTimer(start: now, duration: countUp ? nil : duration)
+    }
+
+    private func setTimer(start: Date?, duration: TimeInterval?, mode: Bool? = nil) {
+        objectWillChange.send()
+        if let mode = mode { userDefaults.set(mode, forKey: "restTimerCountUp") }
+        userDefaults.restTimerStart = start
+        userDefaults.restTimerDuration = duration
+        if userDefaults === UserDefaults.standard {
             updateNotification()
             updateWatch()
         }
     }
-    
+
     var recentRestTimes: [TimeInterval] {
         get {
             userDefaults.recentRestTimes
@@ -103,7 +115,6 @@ extension RestTimerStore {
 
 extension RestTimerStore {
     func cancel() {
-        restTimerStart = nil
-        restTimerDuration = nil
+        setTimer(start: nil, duration: nil)
     }
 }

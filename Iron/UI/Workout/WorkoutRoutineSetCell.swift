@@ -26,7 +26,7 @@ struct WorkoutRoutineSetCell: View {
         HStack {
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
-                    Text("Set")
+                    Text(workoutRoutineSet.tagValue == .warmUp ? "Warm-up" : "Set")
                     
                     Text(repetitionIntervalString ?? " ")
                         .background(

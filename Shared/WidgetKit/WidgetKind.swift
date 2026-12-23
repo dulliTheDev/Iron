@@ -32,5 +32,9 @@ struct IronActivity: ActivityAttributes {
         let completed: Int
         let total: Int
         let restEnd: Date?
+        let stopwatchStart: Date?
+        let workoutTitle: String?
+        let nextExercise: String?
+        let nextSet: String?
     }
 }

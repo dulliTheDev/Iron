@@ -23,6 +23,25 @@ final class LiveWorkout: ObservableObject {
         Task { await operation(); finish() }
     }
 
+    private static func upcoming(_ exercises: [WorkoutExercise], catalog: [Exercise]) -> (String, String)? {
+        for entry in exercises {
+            let sets = entry.workoutSets?.array as? [WorkoutSet] ?? []
+            guard let index = sets.firstIndex(where: { !$0.isCompleted }) else { continue }
+            let set = sets[index]
+            let name = entry.exercise(in: catalog)?.title ?? "Exercise"
+            let kind = set.tagValue?.title.capitalized ?? "Set"
+            var detail = "\(kind) \(index + 1)/\(sets.count)"
+            if let reps = WorkoutRoutineSetCell.repetitionIntervalString(
+                minRepetitions: set.minTargetRepetitions?.intValue,
+                maxRepetitions: set.maxTargetRepetitions?.intValue
+            ) {
+                detail += " · \(reps) reps"
+            }
+            return (String(name.unicodeScalars.prefix(80)), detail)
+        }
+        return nil
+    }
+
     static func refresh() {
         let context = WorkoutDataStorage.shared.persistentContainer.viewContext
         guard let workouts = try? context.fetch(Workout.currentWorkoutFetchRequest) else { return }
@@ -40,7 +59,15 @@ final class LiveWorkout: ObservableObject {
         }
         let exercises = workout.workoutExercises?.array as? [WorkoutExercise] ?? []
         let total = exercises.reduce(0) { $0 + ($1.workoutSets?.count ?? 0) }
-        let state = IronActivity.ContentState(start: start, completed: workout.numberOfCompletedSets ?? 0, total: total, restEnd: RestTimerStore.shared.restTimerEnd)
+        let catalog = ExerciseStore.shared.exercises
+        let next = upcoming(exercises, catalog: catalog)
+        let timer = RestTimerStore.shared
+        let state = IronActivity.ContentState(
+            start: start, completed: workout.numberOfCompletedSets ?? 0, total: total,
+            restEnd: timer.restTimerEnd, stopwatchStart: timer.stopwatchStart,
+            workoutTitle: String(workout.displayTitle(in: catalog).unicodeScalars.prefix(80)),
+            nextExercise: next?.0, nextSet: next?.1
+        )
         let content = ActivityContent(state: state, staleDate: nil)
         if let activity = Activity<IronActivity>.activities.first(where: { $0.attributes.workoutID == id }) {
             if shared.issue != nil { shared.issue = nil }
