@@ -53,6 +53,11 @@ extension Exercise {
     private static var commonMuscleNames: [String : String] = [
         "abdominals": "abdominals",
         "biceps brachii": "biceps",
+        "anterior deltoid": "front delts",
+        "lateral deltoid": "side delts",
+        "posterior deltoid": "rear delts",
+        "forearm flexors": "forearm flexors",
+        "forearm extensors": "forearm extensors",
         "deltoid": "shoulders",
         "erector spinae": "lower back",
         "gastrocnemius": "calves",
@@ -75,6 +80,11 @@ extension Exercise {
         "biceps brachii": "arms",
         "triceps brachii": "arms",
         // shoulders
+        "anterior deltoid": "shoulders",
+        "lateral deltoid": "shoulders",
+        "posterior deltoid": "shoulders",
+        "forearm flexors": "arms",
+        "forearm extensors": "arms",
         "deltoid": "shoulders",
         // back
         "erector spinae": "back",

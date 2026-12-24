@@ -263,6 +263,34 @@ extension GeneralTests {
         XCTAssertEqual(layout.order, [c, b, a])
     }
 
+    func testDetailedShoulderAndForearmLoad() {
+        var load = MuscleLoad()
+        load.add(primary: ["deltoid"], secondary: [], count: 2, title: "Lateral Raise: Cable (Bent Over)")
+        load.add(primary: ["deltoid"], secondary: ["forearm"], count: 4, title: "Lateral Raise: Dumbbell")
+        load.add(primary: ["pectoralis major"], secondary: ["deltoid"], count: 6, title: "Bench Press")
+        load.add(primary: [], secondary: [], count: 2, title: "Reverse Wrist Curl")
+        XCTAssertEqual(load.values["front delts"], 3)
+        XCTAssertEqual(load.values["side delts"], 4)
+        XCTAssertEqual(load.values["rear delts"], 2)
+        XCTAssertEqual(load.values["forearm flexors"], 2)
+        XCTAssertEqual(load.values["forearm extensors"], 2)
+        XCTAssertEqual(load.relativeLoad("front delts"), 0.5)
+        XCTAssertEqual(load.sets, 14)
+        XCTAssertEqual(load.unmapped, 0)
+    }
+
+    func testExplicitMusclesOverrideGenericLabels() {
+        var load = MuscleLoad()
+        load.add(primary: ["deltoid", "posterior deltoid", "forearm flexors"],
+                 secondary: ["forearm", "forearm flexors", "forearm extensors"],
+                 count: 4, title: "Front Raise")
+        XCTAssertEqual(load.values, ["rear delts": 4, "forearm flexors": 4, "forearm extensors": 2])
+        load.add(primary: ["deltoid"], secondary: [], count: 3)
+        XCTAssertEqual(load.values["front delts"], 1)
+        XCTAssertEqual(load.values["side delts"], 1)
+        XCTAssertEqual(load.values["rear delts"], 5)
+    }
+
     func testRelativeMuscleLoadUsesOnePeakAcrossBothSides() {
         var load = MuscleLoad()
         XCTAssertEqual(load.relativeLoad("chest"), 0)
