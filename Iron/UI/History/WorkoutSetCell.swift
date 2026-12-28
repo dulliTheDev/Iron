@@ -12,6 +12,7 @@ import WorkoutDataKit
 struct WorkoutSetCell: View {
     @EnvironmentObject var settingsStore: SettingsStore
 
+    @ObservedObject var gyms = GymStore.shared
     @ObservedObject var workoutSet: WorkoutSet
     let index: Int
     var colorMode: ColorMode = .activated
@@ -96,7 +97,7 @@ struct WorkoutSetCell: View {
                     .modifier(TagStyle())
             }
             
-            if workoutSet.isPersonalRecord ?? false {
+            if gyms.layout.isRecord(workoutSet) {
                 // TODO: replace with a trophy symbol
                 Image(systemName: "star.circle.fill")
                     .foregroundColor(colorMode == .disabled ? .secondary : .yellow)

@@ -58,7 +58,9 @@ struct CurrentWorkoutView: View {
     private func createDefaultWorkoutSets(workoutExercise: WorkoutExercise) -> NSOrderedSet {
         var numberOfSets = 3
         // try to guess the number of sets
-        if let history = try? managedObjectContext.fetch(workoutExercise.historyFetchRequest), history.count >= 3 {
+        let entries = (try? managedObjectContext.fetch(workoutExercise.historyFetchRequest)) ?? []
+        let history = GymStore.shared.layout.history(entries, for: workoutExercise.workout)
+        if history.count >= 3 {
             // one month since last workout and at least three workouts
             if let firstHistoryStart = history[0].workout?.start, let thirdHistoryStart = history[2].workout?.start {
                 let cutoff = min(thirdHistoryStart, Calendar.current.date(byAdding: .month, value: -1, to: firstHistoryStart)!)
@@ -243,6 +245,7 @@ struct CurrentWorkoutView: View {
                 TimerBannerView(workout: workout)
                 List {
                     Section {
+                        GymBadge(workout: workout)
                         if #available(iOS 15, *) {
                             DisclosureGroup(isExpanded: $editingNotes) { notes } label: {
                                 Label("Title & notes", systemImage: "square.and.pencil")

@@ -23,6 +23,8 @@ extension Workout {
         start = Date()
         isCurrentWorkout = true
         try context.save() // this also checks that there is only one currentWorkout
+        let gym = GymStore.shared.layout.active
+        GymStore.shared.layout.assign(self, to: gym)
         
         if #available(iOS 16.2, *) {
             DispatchQueue.main.async { LiveWorkout.refresh() }
@@ -58,8 +60,10 @@ extension Workout {
         // the user did not go through with the workout, we should remove our previous donation
         Shortcuts.deleteStartWorkoutInteractionDonation(for: self)
         
+        let deletedID = uuid
         context.delete(self)
         try context.save()
+        if let id = deletedID { GymStore.shared.layout.removeWorkout(id) }
     }
     
     func finish() throws {
@@ -105,8 +109,10 @@ extension Workout {
         
         Shortcuts.deleteStartWorkoutInteractionDonation(for: self)
         
+        let deletedID = uuid
         context.delete(self)
         try context.save()
+        if let id = deletedID { GymStore.shared.layout.removeWorkout(id) }
     }
     
     func copyForRepeat(blank: Bool) -> Workout? {
@@ -132,7 +138,7 @@ extension Workout {
                         let newWorkoutSet = WorkoutSet.create(context: context)
                         newWorkoutSet.workoutExercise = newWorkoutExercise
                         newWorkoutSet.isCompleted = false
-                        if !blank {
+                        if !blank && GymStore.shared.layout.gymID(for: self) == GymStore.shared.layout.active {
                             let repetitions = workoutSet.repetitionsValue
                             newWorkoutSet.minTargetRepetitionsValue = repetitions
                             newWorkoutSet.maxTargetRepetitionsValue = repetitions

@@ -88,7 +88,7 @@ public class WorkoutSet: NSManagedObject, Codable {
         return weightValue * (36 / (37 - Double(repetitionsValue))) // Brzycki 1RM formula
     }
 
-    public var isPersonalRecord: Bool? {
+    public func isPersonalRecord(in scope: NSPredicate) -> Bool? {
         guard let weight = weight else { return nil }
         guard let repetitions = repetitions else { return nil }
         guard repetitions.intValue > 0 else { return false }
@@ -96,10 +96,11 @@ public class WorkoutSet: NSManagedObject, Codable {
         guard let exerciseUuid = workoutExercise?.exerciseUuid else { return nil }
 
         let previousSetsRequest: NSFetchRequest<WorkoutSet> = WorkoutSet.fetchRequest()
-        let previousSetsPredicate = NSPredicate(format:
+        let earlier = NSPredicate(format:
             "\(#keyPath(WorkoutSet.workoutExercise.exerciseUuid)) == %@ AND \(#keyPath(WorkoutSet.isCompleted)) == %@ AND \(#keyPath(WorkoutSet.workoutExercise.workout.start)) < %@",
             exerciseUuid as CVarArg, true as NSNumber, start as NSDate
         )
+        let previousSetsPredicate = NSCompoundPredicate(andPredicateWithSubpredicates: [earlier, scope])
         previousSetsRequest.predicate = previousSetsPredicate
         guard let numberOfPreviousSets = try? managedObjectContext?.count(for: previousSetsRequest) else { return nil }
         if numberOfPreviousSets == 0 { return false } // if there was no set for this exercise in a prior workout, we consider no set as a PR

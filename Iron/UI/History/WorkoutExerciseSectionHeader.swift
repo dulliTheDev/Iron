@@ -46,7 +46,10 @@ struct WorkoutExerciseSectionHeader: View {
     
     var body: some View {
         HStack {
-            Text(Workout.dateFormatter.string(from: workoutExercise.workout?.start, fallback: "Unknown date"))
+            VStack(alignment: .leading, spacing: 3) {
+                Text(Workout.dateFormatter.string(from: workoutExercise.workout?.start, fallback: "Unknown date"))
+                if let workout = workoutExercise.workout { GymBadge(workout: workout) }
+            }
             Spacer()
             bodyWeightFetcher.bodyWeight.map {
                 bodyWeight(weight: $0)

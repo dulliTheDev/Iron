@@ -21,7 +21,7 @@ struct TrainingCoach {
         }
     }
 
-    init(history: FetchedResults<WorkoutExercise>) {
+    init(history: [WorkoutExercise]) {
         var seen = Set<NSManagedObjectID>()
         var recent = [[WorkoutSet]]()
         for entry in history {
@@ -79,9 +79,9 @@ private struct ProgressionPreferences: DynamicProperty {
     @AppStorage var lower: Int
     @AppStorage var upper: Int
 
-    init(id: UUID, unit: WeightUnit, fallback: Double) {
-        let key = "progression." + id.uuidString
-        _increment = AppStorage(wrappedValue: fallback, "step." + id.uuidString + unit.rawValue)
+    init(id: String, unit: WeightUnit, fallback: Double) {
+        let key = "progression." + id
+        _increment = AppStorage(wrappedValue: fallback, "step." + id + unit.rawValue)
         _custom = AppStorage(wrappedValue: false, key + ".custom")
         _lower = AppStorage(wrappedValue: 6, key + ".min")
         _upper = AppStorage(wrappedValue: 10, key + ".max")
@@ -95,7 +95,7 @@ struct ProgressionHint: View {
     let coach: TrainingCoach
     let unit: WeightUnit
 
-    init(set: WorkoutSet, coach: TrainingCoach, id: UUID, unit: WeightUnit, fallback: Double) {
+    init(set: WorkoutSet, coach: TrainingCoach, id: String, unit: WeightUnit, fallback: Double) {
         self.set = set
         self.coach = coach
         self.unit = unit
@@ -148,9 +148,9 @@ struct EquipmentSettings: View {
     @AppStorage private var note: String
     let unit: WeightUnit
 
-    init(id: UUID, unit: WeightUnit, fallback: Double) {
+    init(id: String, unit: WeightUnit, fallback: Double) {
         self.unit = unit
-        _note = AppStorage(wrappedValue: "", "setup." + id.uuidString)
+        _note = AppStorage(wrappedValue: "", "setup." + id)
         preferences = ProgressionPreferences(id: id, unit: unit, fallback: fallback)
     }
 
@@ -182,8 +182,8 @@ struct EquipmentSettings: View {
 @available(iOS 14, *)
 struct EquipmentLabel: View {
     @AppStorage private var note: String
-    init(id: UUID) {
-        _note = AppStorage(wrappedValue: "", "setup." + id.uuidString)
+    init(id: String) {
+        _note = AppStorage(wrappedValue: "", "setup." + id)
     }
     var body: some View {
         Label(note.isEmpty ? "Equipment & progression" : note, systemImage: "slider.horizontal.3")

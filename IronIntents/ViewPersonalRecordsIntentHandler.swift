@@ -19,14 +19,17 @@ class ViewPersonalRecordsIntentHandler: NSObject, ViewPersonalRecordsIntentHandl
         }
         
         let request: NSFetchRequest<WorkoutSet> = WorkoutSet.fetchRequest()
-        request.predicate = NSPredicate(format: "\(#keyPath(WorkoutSet.workoutExercise.exerciseUuid)) == %@", exercise.uuid as CVarArg)
+        let exercisePredicate = NSPredicate(format: "\(#keyPath(WorkoutSet.workoutExercise.exerciseUuid)) == %@", exercise.uuid as CVarArg)
+        let gyms = GymStore.read()
+        let scope = gyms.recordScope(for: gyms.active)
+        request.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [exercisePredicate, scope])
         request.sortDescriptors = [NSSortDescriptor(keyPath: \WorkoutSet.workoutExercise?.workout?.start, ascending: false)]
         guard let sets = try? WorkoutDataStorage.shared.persistentContainer.viewContext.fetch(request) else {
             completion(.init(code: .failure, userActivity: nil))
             return
         }
         
-        guard let pr = sets.first(where: { $0.isPersonalRecord ?? false }) else {
+        guard let pr = sets.first(where: { $0.isPersonalRecord(in: scope) ?? false }) else {
             completion(.init(code: .failureNoPersonalRecords, userActivity: nil))
             return
         }

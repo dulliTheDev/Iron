@@ -38,6 +38,90 @@ final class RoutineArchive: ObservableObject {
 }
 
 
+struct GymPreset: Identifiable, Codable, Equatable {
+    let id: UUID
+    var name: String
+}
+
+struct GymLayout: Codable, Equatable {
+    // Existing workouts and preferences belong to this gym without a data migration.
+    static let home = UUID(uuidString: "B7009DD3-74AF-4715-B663-6B3D37889A08")!
+    var presets = [GymPreset(id: home, name: "My Gym")]
+    var active = home
+    private(set) var assignments = [UUID: UUID]()
+
+    func gymID(for workout: Workout?) -> UUID {
+        workout?.uuid.flatMap { assignments[$0] } ?? Self.home
+    }
+
+    func name(for id: UUID) -> String {
+        presets.first { $0.id == id }?.name ?? "My Gym"
+    }
+
+    mutating func assign(_ workout: Workout, to gym: UUID) {
+        guard let id = workout.uuid, presets.contains(where: { $0.id == gym }) else { return }
+        assignments[id] = gym == Self.home ? nil : gym
+    }
+
+    mutating func removeWorkout(_ id: UUID) {
+        assignments.removeValue(forKey: id)
+    }
+
+    func reconciled(with workouts: [Workout]) -> Self {
+        var result = self
+        let ids = Set(workouts.compactMap { $0.uuid })
+        let gyms = Set(presets.map { $0.id })
+        if !gyms.contains(Self.home) { result.presets.insert(GymLayout().presets[0], at: 0) }
+        if !gyms.contains(active) { result.active = Self.home }
+        result.assignments = assignments.filter {
+            ids.contains($0.key) && gyms.contains($0.value) && $0.value != Self.home
+        }
+        return result
+    }
+
+    func key(for exercise: UUID, workout: Workout?) -> String {
+        let gym = gymID(for: workout)
+        return exercise.uuidString + (gym == Self.home ? "" : "." + gym.uuidString)
+    }
+
+    func history<S: Sequence>(_ entries: S, for workout: Workout?) -> [WorkoutExercise] where S.Element == WorkoutExercise {
+        let gym = gymID(for: workout)
+        return entries.filter { gymID(for: $0.workout) == gym }
+    }
+
+    func recordScope(for gym: UUID) -> NSPredicate {
+        let home = gym == Self.home
+        let ids = assignments.compactMap { home || $0.value == gym ? $0.key : nil }
+        guard !ids.isEmpty else { return NSPredicate(value: home) }
+        let matches = NSPredicate(format: "workoutExercise.workout.uuid IN %@", ids as NSArray)
+        return home ? NSCompoundPredicate(notPredicateWithSubpredicate: matches) : matches
+    }
+
+    func isRecord(_ set: WorkoutSet) -> Bool {
+        let gym = gymID(for: set.workoutExercise?.workout)
+        return set.isPersonalRecord(in: recordScope(for: gym)) ?? false
+    }
+}
+
+final class GymStore: ObservableObject {
+    static let shared = GymStore()
+    private static let key = "gymLayout"
+    @Published var layout: GymLayout {
+        didSet {
+            if let data = try? JSONEncoder().encode(layout) {
+                UserDefaults.appGroup.set(data, forKey: Self.key)
+            }
+        }
+    }
+
+    static func read() -> GymLayout {
+        UserDefaults.appGroup.data(forKey: key)
+            .flatMap { try? JSONDecoder().decode(GymLayout.self, from: $0) } ?? GymLayout()
+    }
+
+    private init() { layout = Self.read() }
+}
+
 struct PlanLayout: Codable, Equatable {
     var order: [UUID] = []
     var archived: Set<UUID> = []
@@ -93,6 +177,7 @@ enum IronBackup {
         let workouts: [Workout]
         let archivedRoutines: Set<UUID>
         let planLayout: PlanLayout
+        let gyms: GymLayout
         
         // MARK: - Codable
         
@@ -103,6 +188,7 @@ enum IronBackup {
             case workoutPlans
             case archivedRoutines
             case planLayout
+            case gyms
             case workouts
         }
         
@@ -112,6 +198,7 @@ enum IronBackup {
             self.workoutPlans = workoutPlans
             planLayout = PlanOrganizer.shared.layout.reconciled(with: workoutPlans.compactMap { $0.uuid })
             self.workouts = workouts
+            gyms = GymStore.shared.layout.reconciled(with: workouts)
             let routines = workoutPlans.flatMap { $0.workoutRoutines?.array as? [WorkoutRoutine] ?? [] }
             archivedRoutines = RoutineArchive.shared.ids.intersection(routines.compactMap { $0.uuid })
         }
@@ -127,6 +214,8 @@ enum IronBackup {
             planLayout = saved.reconciled(with: workoutPlans.compactMap { $0.uuid })
             // workout plans must be decoded before workouts
             workouts = try container.decode([Workout].self, forKey: .workouts)
+            let layout = try container.decodeIfPresent(GymLayout.self, forKey: .gyms) ?? GymLayout()
+            gyms = layout.reconciled(with: workouts)
             /**
              Note: the UUIDs in the backup are not checked for uniqueness because it would take too much time (10s)
              */
@@ -220,6 +309,7 @@ enum IronBackup {
         // if everything went well, save the changes
         try context.save()
         PlanOrganizer.shared.layout = workoutDataBackup.planLayout
+        GymStore.shared.layout = workoutDataBackup.gyms
         RoutineArchive.shared.replace(with: workoutDataBackup.archivedRoutines)
         success = true
         os_log("Successfully restored backup data", log: .backup, type: .info)

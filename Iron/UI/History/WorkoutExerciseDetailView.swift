@@ -83,7 +83,17 @@ struct WorkoutExerciseDetailView : View {
         }
     }
     
-    private var coach: TrainingCoach { TrainingCoach(history: workoutExerciseHistory) }
+    @ObservedObject private var gyms = GymStore.shared
+
+    private var gymHistory: [WorkoutExercise] {
+        gyms.layout.history(workoutExerciseHistory, for: workoutExercise.workout)
+    }
+
+    private var equipmentID: String? {
+        workoutExercise.exerciseUuid.map { gyms.layout.key(for: $0, workout: workoutExercise.workout) }
+    }
+
+    private var coach: TrainingCoach { TrainingCoach(history: gymHistory) }
 
     private var firstWorkingSet: WorkoutSet? {
         workoutExercise.workingSets.first { $0.tagValue != .dropSet }
@@ -111,7 +121,7 @@ struct WorkoutExerciseDetailView : View {
         let previousSet: WorkoutSet?
         if set.tagValue == .warmUp {
             let position = workoutSets(for: workoutExercise).prefix(index).filter { $0.tagValue == .warmUp }.count
-            previousSet = workoutExerciseHistory.first.flatMap {
+            previousSet = gymHistory.first.flatMap {
                 workoutSets(for: $0).filter { $0.tagValue == .warmUp }.dropFirst(position).first
             }
             if set.repetitions == nil, let target = set.minTargetRepetitionsValue ?? set.maxTargetRepetitionsValue {
@@ -145,7 +155,7 @@ struct WorkoutExerciseDetailView : View {
     
     // looks for a previous exercise where the same sequence of sets was performed
     private func previousSetFromEqualExercise(for set: WorkoutSet, at index: Int) -> WorkoutSet? {
-        let exercise = workoutExerciseHistory.first {
+        let exercise = gymHistory.first {
             guard let count = $0.workoutSets?.count, index < count  else { return false }
             for i in 0..<index {
                 guard let workoutSet1 = workoutExercise.workoutSets?[i] as? WorkoutSet else { return false }
@@ -295,7 +305,7 @@ struct WorkoutExerciseDetailView : View {
         VStack(spacing: 0) {
             Divider()
             if #available(iOS 14, *), isCurrentWorkout,
-               let id = workoutExercise.exerciseUuid, let selected = selectedWorkoutSet,
+               let id = equipmentID, let selected = selectedWorkoutSet,
                selected == firstWorkingSet {
                 ProgressionHint(set: selected, coach: coach, id: id, unit: settingsStore.weightUnit, fallback: defaultStep)
             }
@@ -340,7 +350,7 @@ struct WorkoutExerciseDetailView : View {
                             Text("Possible plateau · Neither first-set strength nor total working volume improved across three sessions with the same set count.")
                                 .font(.footnote).foregroundColor(.orange)
                         }
-                        if #available(iOS 14, *), let id = workoutExercise.exerciseUuid {
+                        if #available(iOS 14, *), let id = equipmentID {
                             NavigationLink(destination: EquipmentSettings(id: id, unit: settingsStore.weightUnit, fallback: defaultStep)) {
                                 EquipmentLabel(id: id)
                             }

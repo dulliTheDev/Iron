@@ -131,8 +131,11 @@ struct WorkoutSetEditor : View {
     
     private var weightStepSize: Double {
         if let id = workoutSet.workoutExercise?.exerciseUuid,
-           let step = UserDefaults.standard.object(forKey: "step." + id.uuidString + settingsStore.weightUnit.rawValue) as? Double {
-            return step
+           let entry = workoutSet.workoutExercise {
+            let key = GymStore.shared.layout.key(for: id, workout: entry.workout)
+            if let step = UserDefaults.standard.object(forKey: "step." + key + settingsStore.weightUnit.rawValue) as? Double {
+                return step
+            }
         }
         return (workoutSet.workoutExercise?.exercise(in: exerciseStore.exercises)?.type == .barbell) ? settingsStore.weightUnit.barbellIncrement : 1
     }

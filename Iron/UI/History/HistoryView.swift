@@ -131,6 +131,7 @@ private struct WorkoutCell: View {
                     .font(.caption)
                     .foregroundColor(.secondary)
                 
+                GymBadge(workout: workout)
                 workout.comment.map {
                     Text($0.enquoted)
                         .lineLimit(1)

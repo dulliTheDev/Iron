@@ -306,3 +306,55 @@ extension GeneralTests {
         XCTAssertEqual(load.relativeLoad("latissimus"), 1)
     }
 }
+
+extension GeneralTests {
+    func testIndependentGymRecordsAndSuggestions() throws {
+        let container = setUpInMemoryNSPersistentContainer()
+        let context = container.viewContext
+        let exercise = UUID()
+        func session(_ time: TimeInterval, _ weight: Double) -> WorkoutExercise {
+            let workout = Workout.create(context: context)
+            workout.start = Date(timeIntervalSince1970: time)
+            workout.end = Date(timeIntervalSince1970: time + 60)
+            let entry = WorkoutExercise.create(context: context)
+            entry.workout = workout
+            entry.exerciseUuid = exercise
+            let set = WorkoutSet.create(context: context)
+            set.workoutExercise = entry
+            set.isCompleted = true
+            set.repetitionsValue = 8
+            set.weightValue = weight
+            return entry
+        }
+
+        let home = session(1000, 100)
+        let away = session(2000, 50)
+        let next = session(3000, 60)
+        try context.save()
+        let first = try XCTUnwrap(away.workingSets.first)
+        let second = try XCTUnwrap(next.workingSets.first)
+        let awayWorkout = try XCTUnwrap(away.workout)
+        let nextWorkout = try XCTUnwrap(next.workout)
+        let gym = GymPreset(id: UUID(), name: "Travel")
+        var layout = GymLayout()
+        layout.presets.append(gym)
+        layout.assign(awayWorkout, to: gym.id)
+        layout.assign(nextWorkout, to: gym.id)
+        XCTAssertFalse(layout.isRecord(first))
+        XCTAssertTrue(layout.isRecord(second))
+        let history = [away, home]
+        XCTAssertEqual(TrainingCoach(history: layout.history(history, for: nextWorkout)).lastFirstSet?.weightValue, 50)
+        XCTAssertEqual(TrainingCoach(history: layout.history(history, for: home.workout)).lastFirstSet?.weightValue, 100)
+        XCTAssertEqual(layout.key(for: exercise, workout: home.workout), exercise.uuidString)
+        XCTAssertNotEqual(layout.key(for: exercise, workout: nextWorkout), exercise.uuidString)
+        layout.active = gym.id
+        layout.presets[1].name = "Renamed"
+        let data = try JSONEncoder().encode(layout)
+        let restored = try JSONDecoder().decode(GymLayout.self, from: data)
+        XCTAssertEqual(restored, layout)
+        XCTAssertEqual(restored.reconciled(with: [nextWorkout]).assignments.count, 1)
+        layout.assign(nextWorkout, to: GymLayout.home)
+        XCTAssertFalse(layout.isRecord(second))
+        XCTAssertEqual(layout.active, gym.id)
+    }
+}

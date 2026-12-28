@@ -31,6 +31,7 @@ struct StartWorkoutView: View {
         let plans = PlanRows(Array(allPlans), organizer.layout)
         NavigationView {
             List {
+                Section { GymPickerLink(workout: nil) }
                 if #available(iOS 15.0, *) {
                     Button {
                         Workout.create(context: self.managedObjectContext).startOrCrash()
@@ -264,3 +265,122 @@ struct StartWorkoutView_Previews: PreviewProvider {
     }
 }
 #endif
+
+struct GymBadge: View {
+    let workout: Workout
+    @ObservedObject var gyms = GymStore.shared
+
+    var body: some View {
+        let id = gyms.layout.gymID(for: workout)
+        let other = id != gyms.layout.active
+        return HStack(spacing: 4) {
+            Image(systemName: "mappin.and.ellipse")
+            Text(gyms.layout.name(for: id))
+            if other { Text("· Other gym") }
+        }
+        .font(.caption)
+        .foregroundColor(other ? .accentColor : .secondary)
+    }
+}
+
+struct GymPickerLink: View {
+    let workout: Workout?
+    @ObservedObject var gyms = GymStore.shared
+
+    var body: some View {
+        let id = workout.map { gyms.layout.gymID(for: $0) } ?? gyms.layout.active
+        return NavigationLink(destination: GymPicker(workout: workout)) {
+            HStack {
+                Image(systemName: "mappin.and.ellipse").foregroundColor(.accentColor)
+                Text("Gym")
+                Spacer()
+                Text(gyms.layout.name(for: id)).foregroundColor(.secondary)
+            }
+        }
+    }
+}
+
+private struct GymPicker: View {
+    let workout: Workout?
+    @Environment(\.presentationMode) private var presentation
+    @ObservedObject private var gyms = GymStore.shared
+    @State private var name = ""
+    @State private var editing: UUID?
+
+    init(workout: Workout?) { self.workout = workout }
+
+    private var selected: UUID {
+        workout.map { gyms.layout.gymID(for: $0) } ?? gyms.layout.active
+    }
+
+    private var trimmed: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    private var duplicate: Bool {
+        gyms.layout.presets.contains {
+            $0.id != editing && $0.name.localizedCaseInsensitiveCompare(trimmed) == .orderedSame
+        }
+    }
+
+    private func select(_ id: UUID, in layout: GymLayout) {
+        var updated = layout
+        if let workout = workout {
+            updated.assign(workout, to: id)
+        } else {
+            updated.active = id
+        }
+        gyms.layout = updated
+        presentation.wrappedValue.dismiss()
+    }
+
+    private func save() {
+        guard !trimmed.isEmpty, !duplicate else { return }
+        var layout = gyms.layout
+        if let id = editing, let index = layout.presets.firstIndex(where: { $0.id == id }) {
+            layout.presets[index].name = trimmed
+            gyms.layout = layout
+            editing = nil
+            name = ""
+        } else {
+            let gym = GymPreset(id: UUID(), name: trimmed)
+            layout.presets.append(gym)
+            select(gym.id, in: layout)
+        }
+    }
+
+    var body: some View {
+        List {
+            Section(footer: Text(workout == nil
+                ? "Records and weight suggestions are separate for each gym. History shows all gyms."
+                : "This changes the gym for this workout only. Records and future suggestions update automatically.")) {
+                ForEach(gyms.layout.presets) { gym in
+                    HStack {
+                        Button(action: { select(gym.id, in: gyms.layout) }) {
+                            HStack {
+                                Text(gym.name).foregroundColor(.primary)
+                                Spacer()
+                                if gym.id == selected { Image(systemName: "checkmark") }
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        Button(action: { editing = gym.id; name = gym.name }) {
+                            Image(systemName: "pencil").frame(width: 44, height: 44)
+                        }
+                        .accessibility(label: Text("Rename gym"))
+                    }
+                    .buttonStyle(BorderlessButtonStyle())
+                }
+            }
+            Section(header: Text(editing == nil ? "New gym" : "Rename gym")) {
+                TextField("Gym name", text: $name, onCommit: save)
+                if duplicate { Text("This name is already in use.").font(.caption).foregroundColor(.secondary) }
+                Button(editing == nil ? "Add & select" : "Save", action: save)
+                    .disabled(trimmed.isEmpty || duplicate)
+                if editing != nil {
+                    Button("Cancel") { editing = nil; name = "" }
+                }
+            }
+        }
+        .listStyleCompat_InsetGroupedListStyle()
+        .navigationBarTitle("Gym", displayMode: .inline)
+    }
+}

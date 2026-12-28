@@ -101,6 +101,7 @@ struct WorkoutDetailView : View {
 //            if editMode?.wrappedValue == .active {
                 Section {
                     // TODO: add clear button
+                    GymPickerLink(workout: workout)
                     TextField("Title", text: workoutTitle, onEditingChanged: { isEditingTextField in
                         if !isEditingTextField {
                             self.adjustAndSaveWorkoutTitleInput()
