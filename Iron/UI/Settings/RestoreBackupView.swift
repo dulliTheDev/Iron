@@ -16,14 +16,22 @@ struct RestoreBackupView: View {
     @ObservedObject var backupStore: BackupFileStore
     
     @State private var restoreResult: IdentifiableHolder<Result<Void, Error>>?
-    @State private var restoreBackupUrl: IdentifiableHolder<URL>?
+    @State private var restoreData: IdentifiableHolder<Data>?
+    @State private var reading = false
     
     var body: some View {
         List {
             Section(header: Text("Backups".uppercased()), footer: Text("Restore a backup by tapping on it.")) {
                 ForEach(backupStore.backups) { backup in
                     Button(action: {
-                        self.restoreBackupUrl = IdentifiableHolder(value: backup.url)
+                        self.reading = true
+                        self.backupStore.read(backup) { result in
+                            self.reading = false
+                            switch result {
+                            case .success(let data): self.restoreData = IdentifiableHolder(value: data)
+                            case .failure(let error): self.restoreResult = IdentifiableHolder(value: .failure(error))
+                            }
+                        }
                     }) {
                         VStack(alignment: .leading) {
                             Text(BackupFileStore.BackupFile.dateFormatter.string(from: backup.creationDate))
@@ -35,23 +43,24 @@ struct RestoreBackupView: View {
                     }
                 }
                 .onDelete { offsets in
-                    for index in offsets {
-                        self.backupStore.delete(at: index)
-                    }
+                    self.backupStore.delete(offsets.map { self.backupStore.backups[$0] })
                 }
                 
-                // TODO: remove this once the .placeholder() works
-                if backupStore.backups.isEmpty {
-                    Button("Empty") {}
-                        .disabled(true)
+                if reading {
+                    Text("Loading backup…")
+                } else if let message = backupStore.accessError {
+                    Text(message).foregroundColor(.orange)
+                } else if backupStore.backups.isEmpty {
+                    Text("No backups in this location.")
                 }
             }
         }
+        .disabled(reading)
         .listStyleCompat_InsetGroupedListStyle()
         .onAppear(perform: backupStore.fetchBackups)
         .navigationBarItems(trailing: EditButton())
-        .actionSheet(item: $restoreBackupUrl) { urlHolder in
-            RestoreActionSheet.create(context: self.managedObjectContext, exerciseStore: self.exerciseStore, data: { try Data(contentsOf: urlHolder.value) }) { result in
+        .actionSheet(item: $restoreData) { dataHolder in
+            RestoreActionSheet.create(context: self.managedObjectContext, exerciseStore: self.exerciseStore, data: { dataHolder.value }) { result in
                 self.restoreResult = IdentifiableHolder(value: result)
             }
         }

@@ -8,138 +8,208 @@
 
 import Foundation
 import UIKit
-import os.log
+import CoreData
+import WorkoutDataKit
 
-class BackupFileStore: ObservableObject {
+final class BackupFileStore: ObservableObject {
     static let shared = BackupFileStore()
-    
-    private init() {}
-    
+    private static let bookmarkKey = "steel.backupFolder"
+    private static let failureKey = "steel.lastBackupFailure"
+    private let queue = DispatchQueue(label: "steel.backup.files", qos: .utility)
+
     struct BackupFile: Identifiable {
         let url: URL
         let creationDate: Date
         let fileSize: Int
         let deviceName: String
-        
         var id: URL { url }
     }
-    
-    @Published var backups = [BackupFile]()
-    
-    func fetchBackups() {
-        os_log("Fetching backup file list", log: .backup, type: .default)
-        UbiquityContainer.backupsUrl { result in
-            guard let url = try? result.get() else { return }
-            
-            guard let deviceDirectoryUrls = try? FileManager.default.contentsOfDirectory(at: url, includingPropertiesForKeys: [.isDirectoryKey, .nameKey]) else { return }
-            var startedDownloads = false
-            let backups: [[BackupFile]] = deviceDirectoryUrls.compactMap { deviceDirectoryUrl in
-                guard let resourceValues = try? deviceDirectoryUrl.resourceValues(forKeys: [.isDirectoryKey, .nameKey]) else { return nil }
-                guard resourceValues.isDirectory ?? false else { return nil }
-                guard let deviceName = resourceValues.name else { return nil }
-                
-                guard let backupUrls = try? FileManager.default.contentsOfDirectory(at: deviceDirectoryUrl, includingPropertiesForKeys: [.typeIdentifierKey, .creationDateKey, .totalFileSizeKey]) else { return nil }
-                return backupUrls.compactMap { backupUrl in
-                    guard let resourceValues = try? backupUrl.resourceValues(forKeys: [.typeIdentifierKey, .creationDateKey, .totalFileSizeKey]) else { return nil }
-                    guard let uti = resourceValues.typeIdentifier else { return nil }
-                    if uti == "com.apple.icloud-file-fault" {
-                        do {
-                            // if there are undownloaded files, download them and call fetchBackups() again after a short delay
-                            os_log("Starting download of iCloud file %@", log: .backup, type: .default, backupUrl.path)
-                            try FileManager.default.startDownloadingUbiquitousItem(at: backupUrl)
-                            startedDownloads = true
-                        } catch {
-                            os_log("Could not download iCloud file %@:", log: .backup, type: .fault, backupUrl.path, error.localizedDescription)
-                        }
-                    }
-                    guard uti == "com.kabouzeid.ironbackup" else { return nil }
-                    guard let creationDate = resourceValues.creationDate else { return nil }
-                    guard let totalFileSize = resourceValues.totalFileSize else { return nil }
-                    return BackupFile(url: backupUrl, creationDate: creationDate, fileSize: totalFileSize, deviceName: deviceName)
-                }
-            }
 
-            DispatchQueue.main.sync { // to be safe don't use async here so everything stays in order
-                self.backups = backups
-                    .flatMap { $0 }
-                    .sorted { $0.creationDate > $1.creationDate }
-            }
-            
-            // as long as there are still files being downloaded, recursively call fetchBackups() until every file is downloaded
-            if startedDownloads {
-                DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + .seconds(1)) {
-                    self.fetchBackups()
-                }
+    @Published private(set) var backups = [BackupFile]()
+    @Published private(set) var folderName = UserDefaults.standard.string(forKey: "steel.backupFolderName")
+    @Published private(set) var accessError: String?
+    @Published private(set) var lastFailure = UserDefaults.standard.string(forKey: BackupFileStore.failureKey)
+    @Published private(set) var saving = false
+    var lastBackup: BackupFile? { backups.first }
+    private var generation = 0
+
+    private enum FolderError: LocalizedError {
+        case chooseAgain, noContainer, unavailable
+        var errorDescription: String? {
+            switch self {
+            case .chooseAgain: return "Access to the backup folder expired. Choose the folder again in Files."
+            case .noContainer: return "Steel cannot access its iCloud container. Choose a folder in iCloud Drive using Files."
+            case .unavailable: return "The selected backup is unavailable. Check Files and try again."
             }
         }
     }
-}
 
-// MARK: - Create / Delete Backup
-extension BackupFileStore {
-    func delete(at index: Int) {
-        guard index < backups.count else { return }
-        do { try FileManager.default.removeItem(at: backups[index].url) } catch { return }
-        backups.remove(at: index)
+    func choose(_ folder: URL?) throws {
+        if let folder = folder {
+            guard folder.startAccessingSecurityScopedResource() else { throw FolderError.chooseAgain }
+            defer { folder.stopAccessingSecurityScopedResource() }
+            let bookmark = try folder.bookmarkData(options: .minimalBookmark, includingResourceValuesForKeys: nil, relativeTo: nil)
+            UserDefaults.standard.set(bookmark, forKey: Self.bookmarkKey)
+        } else {
+            UserDefaults.standard.removeObject(forKey: Self.bookmarkKey)
+        }
+        folderName = folder?.lastPathComponent
+        UserDefaults.standard.set(folderName, forKey: "steel.backupFolderName")
+        backups = []
+        saveFailure(nil)
+        accessError = nil
+        fetchBackups()
     }
-    
-    func create(data: @escaping () throws -> Data, onError: @escaping (Error) -> Void) {
-        Self.create(data: data) { result in
+
+    // Reopen the user grant for the entire operation, including coordinated reads.
+    // Never silently redirect a failed Files backup to another destination.
+    private static func withFolder<T>(_ bookmark: Data?, perform: (URL) throws -> T) throws -> T {
+        let manager = FileManager.default
+        if let bookmark = bookmark {
+            var stale = false
+            guard let folder = try? URL(resolvingBookmarkData: bookmark, options: [],
+                                        relativeTo: nil, bookmarkDataIsStale: &stale),
+                  folder.startAccessingSecurityScopedResource() else { throw FolderError.chooseAgain }
+            defer { folder.stopAccessingSecurityScopedResource() }
+            if stale, let refreshed = try? folder.bookmarkData(options: .minimalBookmark, includingResourceValuesForKeys: nil, relativeTo: nil),
+               UserDefaults.standard.data(forKey: bookmarkKey) == bookmark {
+                UserDefaults.standard.set(refreshed, forKey: bookmarkKey)
+            }
+            return try perform(folder.appendingPathComponent("Steel Backups", isDirectory: true))
+        }
+        guard let container = manager.url(forUbiquityContainerIdentifier: nil) else { throw FolderError.noContainer }
+        return try perform(container.appendingPathComponent("Documents/Backups", isDirectory: true))
+    }
+
+    private func access<T>(_ operation: @escaping (URL) throws -> T, completion: @escaping (Result<T, Error>) -> Void) {
+        let bookmark = UserDefaults.standard.data(forKey: Self.bookmarkKey)
+        queue.async {
+            let result = Result { try Self.withFolder(bookmark, perform: operation) }
+            DispatchQueue.main.async { completion(result) }
+        }
+    }
+
+    static func list(in root: URL) throws -> [BackupFile] {
+        let manager = FileManager.default
+        guard manager.fileExists(atPath: root.path) else { return [] }
+        var files = [BackupFile]()
+        for device in try manager.contentsOfDirectory(at: root, includingPropertiesForKeys: [.isDirectoryKey], options: .skipsHiddenFiles) {
+            let info = try device.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
+            guard info.isDirectory == true, info.isSymbolicLink != true else { continue }
+            for item in try manager.contentsOfDirectory(at: device, includingPropertiesForKeys: nil) {
+                let placeholder = item.lastPathComponent.hasPrefix(".") && item.lastPathComponent.hasSuffix(".ironbackup.icloud")
+                guard placeholder || item.pathExtension.lowercased() == "ironbackup" else { continue }
+                let values = try item.resourceValues(forKeys: [.isSymbolicLinkKey, .isDirectoryKey, .contentModificationDateKey, .fileSizeKey])
+                guard values.isDirectory != true, values.isSymbolicLink != true else { continue }
+                let url = placeholder ? device.appendingPathComponent(String(item.deletingPathExtension().lastPathComponent.dropFirst())) : item
+                files.append(BackupFile(url: url, creationDate: values.contentModificationDate ?? .distantPast,
+                                        fileSize: values.fileSize ?? 0, deviceName: device.lastPathComponent))
+            }
+        }
+        return files.sorted { $0.creationDate > $1.creationDate }
+    }
+
+    func fetchBackups() {
+        generation += 1
+        let request = generation
+        access({ try Self.list(in: $0) }) { result in
+            guard self.generation == request else { return }
             switch result {
-            case .success(_):
+            case .success(let files):
+                self.backups = files
+                self.accessError = nil
+            case .failure(let error):
+                self.backups = []
+                self.accessError = error.localizedDescription
+            }
+        }
+    }
+
+    func read(_ file: BackupFile, completion: @escaping (Result<Data, Error>) -> Void) {
+        access({ root -> Data in
+            guard file.url.deletingLastPathComponent().deletingLastPathComponent().standardizedFileURL.path == root.standardizedFileURL.path else { throw FolderError.unavailable }
+            var error: NSError?
+            var result: Result<Data, Error>?
+            NSFileCoordinator().coordinate(readingItemAt: file.url, options: [], error: &error) { url in
+                result = Result { try Data(contentsOf: url) }
+            }
+            if let error = error { throw error }
+            guard let result = result else { throw FolderError.unavailable }
+            return try result.get()
+        }, completion: completion)
+    }
+
+    func delete(_ files: [BackupFile]) {
+        access({ root in
+            for file in files {
+                guard file.url.deletingLastPathComponent().deletingLastPathComponent().standardizedFileURL.path == root.standardizedFileURL.path else { throw FolderError.unavailable }
+                var error: NSError?
+                var deletion: Result<Void, Error>?
+                NSFileCoordinator().coordinate(writingItemAt: file.url, options: .forDeleting, error: &error) { url in
+                    deletion = Result { try FileManager.default.removeItem(at: url) }
+                }
+                if let error = error { throw error }
+                guard let deletion = deletion else { throw FolderError.unavailable }
+                try deletion.get()
+            }
+        }) { result in
+            self.fetchBackups()
+            if case .failure(let error) = result { self.saveFailure(error.localizedDescription) }
+        }
+    }
+
+    private func saveFailure(_ message: String?) {
+        lastFailure = message
+        UserDefaults.standard.set(message, forKey: Self.failureKey)
+    }
+
+    static func write(_ data: Data, in root: URL, device: String, date: Date = Date()) throws {
+        let directory = root.appendingPathComponent(device, isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd"
+        let file = directory.appendingPathComponent(formatter.string(from: date) + ".ironbackup")
+        var error: NSError?
+        var write: Result<Void, Error>?
+        NSFileCoordinator().coordinate(writingItemAt: file, options: .forReplacing, error: &error) { url in
+            write = Result { try data.write(to: url, options: .atomic) }
+        }
+        if let error = error { throw error }
+        guard let write = write else { throw FolderError.unavailable }
+        try write.get()
+    }
+
+    func create(context: NSManagedObjectContext, exercises: ExerciseStore, completion: @escaping () -> Void = {}) {
+        guard !saving else { completion(); return }
+        saving = true
+        let device = UIDevice.current.name.components(separatedBy: CharacterSet(charactersIn: "/:").union(.illegalCharacters)).joined()
+        var safeName = ["", ".", ".."].contains(device) || device.hasPrefix(".") ? "iPhone" : device
+        // New iOS versions often return the same generic name for every phone.
+        // Keep separate daily files if multiple installs share a Files folder.
+        if folderName != nil {
+            let key = "steel.backupDevice"
+            let suffix = UserDefaults.standard.string(forKey: key) ?? String(UUID().uuidString.prefix(8))
+            UserDefaults.standard.set(suffix, forKey: key)
+            safeName += " " + suffix
+        }
+        let directoryName = safeName
+        access({ root in
+            let data = try context.performAndWait { context in
+                try IronBackup.createBackupData(managedObjectContext: context, exerciseStore: exercises)
+            }
+            try Self.write(data, in: root, device: directoryName)
+        }) { result in
+            self.saving = false
+            switch result {
+            case .success:
+                self.saveFailure(nil)
                 self.fetchBackups()
             case .failure(let error):
-                onError(error)
+                self.saveFailure(error.localizedDescription)
             }
+            completion()
         }
-    }
-    
-    // data in closure so it is computed on the background thread and only if necessary
-    static func create(data: @escaping () throws -> Data, completion: @escaping (Result<URL, Error>) -> Void) {
-        UbiquityContainer.backupsUrl { result in
-            do {
-                let backupsUrl = try result.get()
-                let deviceName = UIDevice.current.name
-                    .components(separatedBy: CharacterSet(charactersIn: "\\/:*?\"<>|").union(.illegalCharacters))
-                    .joined(separator: "")
-                    .components(separatedBy: .whitespacesAndNewlines)
-                    .joined(separator: " ")
-                var deviceBackupUrl = backupsUrl.appendingPathComponent(deviceName)
-                
-                if !FileManager.default.fileExists(atPath: deviceBackupUrl.path) {
-                    do {
-                        os_log("Creating device backup folder", log: .backup, type: .default)
-                        try FileManager.default.createDirectory(at: deviceBackupUrl, withIntermediateDirectories: false)
-                        os_log("Successfully created device backup folder", log: .backup, type: .info)
-                    } catch {
-                        os_log("Could not create device backup folder, falling back to creating folder for \"Unknown Device\"", log: .backup, type: .error)
-                        deviceBackupUrl = backupsUrl.appendingPathComponent("Unknown Device")
-                        if !FileManager.default.fileExists(atPath: deviceBackupUrl.path) {
-                            try FileManager.default.createDirectory(at: deviceBackupUrl, withIntermediateDirectories: false)
-                        }
-                    }
-                }
-                
-                let formatter = DateFormatter()
-                formatter.dateFormat = "yyyy-MM-dd"
-                let fileUrl = deviceBackupUrl.appendingPathComponent(formatter.string(from: Date())).appendingPathExtension("ironbackup")
-                
-                os_log("Saving backup to %@", log: .backup, type: .default, fileUrl as NSURL)
-                try data().write(to: fileUrl, options: .atomic)
-                
-                completion(.success(fileUrl))
-            } catch {
-                os_log("Could not create backup: %@", log: .backup, type: .error, error.localizedDescription)
-                completion(.failure(error))
-            }
-        }
-    }
-}
-
-// MARK: - Misc
-extension BackupFileStore {
-    var lastBackup: BackupFile? {
-        backups.first // assume backups are sorted
     }
 }
 

@@ -162,6 +162,17 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         // Save changes in the application's managed object context when the application transitions to the background.
         os_log("Scene did enter background, saving workout data", log: .default)
         WorkoutDataStorage.shared.persistentContainer.viewContext.saveOrCrash()
+        if SettingsStore.shared.autoBackup && !IronBackup.restoringBackupData {
+            var task = UIBackgroundTaskIdentifier.invalid
+            func finish() {
+                guard task != .invalid else { return }
+                UIApplication.shared.endBackgroundTask(task)
+                task = .invalid
+            }
+            task = UIApplication.shared.beginBackgroundTask(withName: "Steel backup") { finish() }
+            BackupFileStore.shared.create(context: WorkoutDataStorage.shared.persistentContainer.viewContext,
+                                          exercises: ExerciseStore.shared, completion: finish)
+        }
         
         if let currentWorkout = try? WorkoutDataStorage.shared.persistentContainer.viewContext.fetch(Workout.currentWorkoutFetchRequest).first {
             if currentWorkout.hasCompletedSets ?? false { // allows the user to prefill a workout without getting the notification

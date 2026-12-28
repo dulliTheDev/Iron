@@ -40,6 +40,21 @@ class IronBackupTests: XCTestCase {
         persistenContainer = nil
     }
     
+    func testFilesBackupsUseOneFilePerDeviceAndDay() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let day = Date()
+        XCTAssertTrue(try BackupFileStore.list(in: root).isEmpty)
+        try BackupFileStore.write(Data([1]), in: root, device: "Phone A", date: day)
+        try BackupFileStore.write(Data([2]), in: root, device: "Phone A", date: day)
+        try BackupFileStore.write(Data([3]), in: root, device: "Phone B", date: day)
+        let backups = try BackupFileStore.list(in: root)
+        XCTAssertEqual(backups.count, 2)
+        let latest = try XCTUnwrap(backups.first { $0.deviceName == "Phone A" })
+        XCTAssertEqual(try Data(contentsOf: latest.url), Data([2]))
+        XCTAssertEqual(latest.url.pathExtension, "ironbackup")
+    }
+
     func testImportIronBackupV1() {
         let context = persistenContainer.viewContext
         

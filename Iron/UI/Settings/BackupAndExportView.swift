@@ -7,6 +7,7 @@
 //
 
 import SwiftUI
+import UIKit
 import CoreData
 import WorkoutDataKit
 import os.log
@@ -18,6 +19,8 @@ struct BackupAndExportView: View {
     
     @ObservedObject var backupStore = BackupFileStore.shared
     
+    @State private var saveAfterChoosing = false
+    @State private var choosingFolder = false
     @State private var showExportWorkoutDataSheet = false
     
     @State private var backupError: BackupError?
@@ -31,15 +34,14 @@ struct BackupAndExportView: View {
     private func alert(backupError: BackupError) -> Alert {
         let errorMessage = backupError.error?.localizedDescription
         let text = errorMessage.map { Text($0) }
-        return Alert(title: Text("Could Not Create Backup"), message: text)
+        return Alert(title: Text("Backup Error"), message: text)
     }
     
     private var cloudBackupFooter: some View {
-        var strings = [String]()
+        var strings = ["Choose a private folder in iCloud Drive for cloud backups. On My iPhone stores local copies only. Files syncs iCloud Drive separately."]
         if settingsStore.autoBackup {
-            strings.append("A backup is created automatically everytime you quit the app.")
+            strings.append("Steel tries to back up when you leave the app. Only the latest copy per day is kept. Finish your workout first.")
         }
-        strings.append("The backups are stored in your private iCloud Drive. Only the last backup of each day is kept. You can also access the backup files via the built in Files app.")
         if let creationDate = backupStore.lastBackup?.creationDate {
             strings.append("Last backup: " + BackupFileStore.BackupFile.dateFormatter.string(from: creationDate))
         }
@@ -79,21 +81,47 @@ struct BackupAndExportView: View {
                 }
             }
             
-            Section(header: Text("iCloud Backup".uppercased()), footer: cloudBackupFooter) {
+            Section(header: Text("Backup location"), footer: cloudBackupFooter) {
+                Button(action: { self.saveAfterChoosing = false; self.choosingFolder = true }) {
+                    HStack {
+                        Image(systemName: "folder")
+                        Text(backupStore.folderName ?? "Choose Folder in Files")
+                        Spacer()
+                        Image(systemName: "chevron.right").font(.caption)
+                    }
+                }
+                .disabled(backupStore.saving)
+                .sheet(isPresented: $choosingFolder) {
+                    BackupFolderPicker { url in
+                        self.choosingFolder = false
+                        do {
+                            try self.backupStore.choose(url)
+                            if self.saveAfterChoosing {
+                                self.backupStore.create(context: self.managedObjectContext, exercises: self.exerciseStore)
+                            }
+                        } catch { self.backupError = BackupError(error: error) }
+                    }
+                }
+                if backupStore.folderName != nil {
+                    Button("Use Default iCloud Container") { try? self.backupStore.choose(nil) }
+                        .disabled(backupStore.saving)
+                }
+                if let message = backupStore.accessError ?? backupStore.lastFailure {
+                    Text(message).font(.footnote).foregroundColor(.orange)
+                }
                 NavigationLink(destination: RestoreBackupView(backupStore: backupStore)) {
                     Text("Restore")
                 }
                 Toggle("Auto Backup", isOn: $settingsStore.autoBackup)
-                Button("Back Up Now") {
-                    self.backupStore.create(data: {
-                        return try self.managedObjectContext.performAndWait { context in
-                            os_log("Creating backup data", log: .backup, type: .default)
-                            return try IronBackup.createBackupData(managedObjectContext: context, exerciseStore: self.exerciseStore)
-                        }
-                    }, onError: { error in
-                        self.backupError = BackupError(error: error)
-                    })
+                Button(backupStore.saving ? "Saving…" : "Back Up Now") {
+                    if self.backupStore.accessError != nil && self.backupStore.folderName == nil {
+                        self.saveAfterChoosing = true
+                        self.choosingFolder = true
+                    } else {
+                        self.backupStore.create(context: self.managedObjectContext, exercises: self.exerciseStore)
+                    }
                 }
+                .disabled(backupStore.saving)
             }
         }
         .onAppear(perform: backupStore.fetchBackups)
@@ -158,6 +186,29 @@ struct BackupAndExportView: View {
     private func shareFile(url: URL) {
         self.activityItems = [url]
     }
+}
+
+private struct BackupFolderPicker: UIViewControllerRepresentable {
+    let onPick: (URL) -> Void
+
+    final class Coordinator: NSObject, UIDocumentPickerDelegate {
+        let onPick: (URL) -> Void
+        init(_ onPick: @escaping (URL) -> Void) { self.onPick = onPick }
+        func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+            if let url = urls.first { onPick(url) }
+        }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(onPick) }
+
+    func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
+        let picker = UIDocumentPickerViewController(documentTypes: ["public.folder"], in: .open)
+        picker.delegate = context.coordinator
+        picker.allowsMultipleSelection = false
+        return picker
+    }
+
+    func updateUIViewController(_ controller: UIDocumentPickerViewController, context: Context) {}
 }
 
 #if DEBUG
